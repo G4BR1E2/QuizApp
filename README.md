@@ -17,14 +17,14 @@ How to use the app:
 2. Create a topic: Tap "Add topic" to add a new subject (e.g., Science, History, Programming).
 <img width="180" height="390" alt="Screenshot_20261115_142231_QuizApp" src="https://github.com/user-attachments/assets/a8c37050-cadf-4415-8a05-a42e181f7925" />
    
-3. Add questions: Tap any topic to open its questions screen, then tap "Add question" to add fill in or multiple choice questions.
+3. Add questions: Tap any topic to open its questions screen, then tap "Add question" to add fill in or multiple choice questions. You can sort questions in ascending or descending order by taping the icon on the right of the top app bar. You can also filter the questions by type by selecting the corresponding chips below the top app bar.
 <img width="180" height="390" alt="Screenshot_20261115_142529_QuizApp" src="https://github.com/user-attachments/assets/b6582d60-38cd-4718-9c40-9888d858d807" />
    
 4. Play quizzes: Tap the Quiz tab in the bottom navigation bar and click play on any of the topics you created.
 <img width="180" height="390" alt="Screenshot_20261115_142750_QuizApp" src="https://github.com/user-attachments/assets/59cd8702-283f-436d-b755-5d6f67f914cb" />
 <img width="180" height="390" alt="Screenshot_20261115_142841_QuizApp" src="https://github.com/user-attachments/assets/fac104e9-df40-4480-b687-b6e39d5b7149" />
 
-5. View your attempts by tapping the Attempts tab in the top navigation bar after finishing a quiz.
+5. View your attempts by tapping the Attempts tab in the top navigation bar after finishing a quiz. To see your attempts in more detail, click the details button on the bottom of the corresponding attempt card. There, along with basic information, you will also see the questions, your answer, and the correct answer. You can also choose the layout direction by clicking the icon on the right of the top app bar.
 <img width="180" height="390" alt="Screenshot_20261115_225901_QuizApp" src="https://github.com/user-attachments/assets/672c68cd-b358-4f39-b0f9-573012c678f2" />
 
 - **Language**: [Kotlin](https://kotlinlang.org/) (v2.4+)
