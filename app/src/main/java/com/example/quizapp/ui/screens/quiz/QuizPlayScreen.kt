@@ -56,13 +56,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.Question
+import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.viewmodel.QuizViewModel
 import kotlin.time.Clock
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizPlayScreen(
     topicId: Int,
@@ -85,7 +84,7 @@ fun QuizPlayScreen(
             QuizPlayTopAppBar(
                 topicName = topic?.name ?: "",
                 scrollBehavior = scrollBehavior,
-                onBackClick = { isOpenQuitQuizDialog =true }
+                onBackClick = { isOpenQuitQuizDialog = true }
             )
         }
     ) { padding ->
@@ -109,6 +108,7 @@ fun QuizPlayScreen(
                 topicName = topic?.name ?: "",
                 onDismissRequest = { isOpenQuitQuizDialog = false },
                 onConfirmRequest = {
+                    isOpenQuitQuizDialog = false
                     onBackClick()
                 }
             )

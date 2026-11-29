@@ -44,6 +44,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun ChooseQuizTopicTab(
+    modifier: Modifier = Modifier,
     topics: List<Topic>,
     questions: List<Question>,
     attempts: List<Attempt>,
@@ -51,29 +52,9 @@ fun ChooseQuizTopicTab(
     onAddTopic: () -> Unit,
     onAddQuestion: (Int) -> Unit
 ) {
-    TopicList(
-        topics = topics,
-        questions = questions,
-        attempts = attempts,
-        onPlayTopicClick = onTopicPlay,
-        onAddTopicClick = onAddTopic,
-        onAddQuestionClick = onAddQuestion
-    )
-}
-
-@Composable
-fun TopicList(
-    topics: List<Topic>,
-    questions: List<Question>,
-    attempts: List<Attempt>,
-    modifier: Modifier = Modifier,
-    onPlayTopicClick: (Int) -> Unit,
-    onAddTopicClick: () -> Unit,
-    onAddQuestionClick: (Int) -> Unit
-) {
     if (topics.isEmpty()) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -87,7 +68,7 @@ fun TopicList(
 
                 Text(
                     modifier = Modifier.clickable(
-                        onClick = onAddTopicClick
+                        onClick = onAddTopic
                     ),
                     text = "Add topic +",
                     style = TextStyle(
@@ -100,22 +81,41 @@ fun TopicList(
         }
     }
     else {
-        LazyColumn(
-            modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            items(topics) { topic ->
-                val numberOfQuestions = questions.count { it.topicId == topic.id }
-                val bestAttemptPercent = attempts.filter { it.topicId == topic.id }.maxOfOrNull { it.score.toFloat() / it.totalQuestions.toFloat() }
-                TopicCard(
-                    topic = topic,
-                    numberOfQuestions = numberOfQuestions,
-                    bestAttemptPercent = bestAttemptPercent,
-                    onPlayClick = { onPlayTopicClick(topic.id) },
-                    onAddQuestionClick = { onAddQuestionClick(topic.id) }
-                )
-            }
+        TopicList(
+            modifier = modifier,
+            topics = topics,
+            questions = questions,
+            attempts = attempts,
+            onPlayTopicClick = onTopicPlay,
+            onAddQuestionClick = onAddQuestion
+        )
+    }
+}
+
+@Composable
+fun TopicList(
+    modifier: Modifier = Modifier,
+    topics: List<Topic>,
+    questions: List<Question>,
+    attempts: List<Attempt>,
+    onPlayTopicClick: (Int) -> Unit,
+    onAddQuestionClick: (Int) -> Unit
+) {
+    LazyColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        items(topics) { topic ->
+            val numberOfQuestions = questions.count { it.topicId == topic.id }
+            val bestAttemptPercent = attempts.filter { it.topicId == topic.id }.maxOfOrNull { it.score.toFloat() / it.totalQuestions.toFloat() }
+            TopicCard(
+                topic = topic,
+                numberOfQuestions = numberOfQuestions,
+                bestAttemptPercent = bestAttemptPercent,
+                onPlayClick = { onPlayTopicClick(topic.id) },
+                onAddQuestionClick = { onAddQuestionClick(topic.id) }
+            )
         }
     }
 }

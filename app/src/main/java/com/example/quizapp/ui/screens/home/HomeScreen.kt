@@ -3,7 +3,7 @@ package com.example.quizapp.ui.screens.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -83,9 +83,11 @@ fun NavBar(
         }
     ) { contentPadding ->
         AppNavigation(
+            modifier = Modifier.consumeWindowInsets(contentPadding),
+            contentPadding = contentPadding,
             viewModel = viewModel,
             navController = navController,
-            startDestination = Destination.HOME.route,
-            modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()))
+            startDestination = Destination.HOME.route
+        )
     }
 }

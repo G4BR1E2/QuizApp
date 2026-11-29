@@ -4,9 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalGridApi
-import androidx.compose.foundation.layout.Grid
-import androidx.compose.foundation.layout.GridTrackSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,24 +30,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.Topic
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
-
-private val dateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
 
 @Composable
 fun QuizAttemptsTab(
+    modifier: Modifier = Modifier,
     attempts: List<Attempt>,
     topics: List<Topic>,
     onAttemptDetailsClick: (Int) -> Unit
 ) {
     if (attempts.isEmpty()) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -62,7 +53,7 @@ fun QuizAttemptsTab(
     }
     else {
         AttemptList(
-            modifier = Modifier,
+            modifier = modifier,
             attempts = attempts,
             topics = topics,
             onAttemptDetailsClick = onAttemptDetailsClick
@@ -78,9 +69,9 @@ fun AttemptList(
     onAttemptDetailsClick: (Int) -> Unit
 ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(16.dp)
     ) {
         items(attempts) { attempt ->
             AttemptCard(
@@ -92,7 +83,6 @@ fun AttemptList(
     }
 }
 
-@OptIn(ExperimentalGridApi::class)
 @Composable
 fun AttemptCard(
     attempt: Attempt,
@@ -155,37 +145,7 @@ fun AttemptCard(
             HorizontalDivider()
             Spacer(modifier = Modifier.height(6.dp))
 
-            Grid(
-                config = {
-                    repeat(2) {
-                        column(GridTrackSize.Auto)
-                    }
-                    repeat(4) {
-                        row(GridTrackSize.Auto)
-                    }
-                    columnGap(8.dp)
-                },
-            ) {
-                Text(text = "Score:")
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    Text(text = "${attempt.score}/${attempt.totalQuestions}")
-                }
-
-                Text(text = "Start time:")
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    Text(text = "${dateTimeFormatter.format(Instant.ofEpochMilli(attempt.start))}")
-                }
-
-                Text(text = "Finish time:")
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    Text(text = "${dateTimeFormatter.format(Instant.ofEpochMilli(attempt.end))}")
-                }
-
-                Text(text = "Total time:")
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    Text(text = "${(attempt.end - attempt.start).milliseconds.inWholeSeconds}s")
-                }
-            }
+            AttemptDetailsSummary(attempt = attempt)
 
             Spacer(modifier = Modifier.height(6.dp))
             HorizontalDivider()

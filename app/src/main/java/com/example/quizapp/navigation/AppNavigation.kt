@@ -1,13 +1,14 @@
 package com.example.quizapp.navigation
 
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Topic
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,13 +63,18 @@ data class AttemptDetailsRoute(val attemptId: Int)
 fun AppNavigation(
     viewModel: QuizViewModel,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues,
     navController: NavHostController,
     startDestination: Any = HomeRoute
 ) {
+    val topics by viewModel.topics.collectAsStateWithLifecycle()
+    val questions by viewModel.questions.collectAsStateWithLifecycle()
+    val attempts by viewModel.attempts.collectAsStateWithLifecycle()
+
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = modifier
+        modifier = modifier.padding(contentPadding),
     ) {
         composable<HomeRoute> { HomeScreen(viewModel = viewModel) }
         composable<TopicsRoute> {
@@ -127,14 +133,12 @@ fun AppNavigation(
         }
         composable<AttemptDetailsRoute> { navBackStackEntry ->
             val route: AttemptDetailsRoute = navBackStackEntry.toRoute()
-            val attempts by viewModel.attempts.collectAsStateWithLifecycle()
-            val topics by viewModel.topics.collectAsStateWithLifecycle()
             val attempt = attempts.find { it.id == route.attemptId }
 
             QuizAttemptsDetailsScreen(
                 attempt = attempt,
                 topicName = topics.find { it.id == attempt?.topicId }?.name,
-                onTopAppBarBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() }
             )
         }
         dialog<NewTopicRoute> {
@@ -156,7 +160,6 @@ fun AppNavigation(
         }
         dialog<EditTopicRoute> { navBackStackEntry ->
             val route: EditTopicRoute = navBackStackEntry.toRoute()
-            val topics = viewModel.topics.collectAsState()
 
             TopicDialog(
                 dialogHeader = {
@@ -165,7 +168,7 @@ fun AppNavigation(
                         style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     )
                 },
-                selectedTopic = topics.value.find { it.id == route.topicId },
+                selectedTopic = topics.find { it.id == route.topicId },
                 onDismissRequest = {
                     navController.popBackStack()
                 },
@@ -196,7 +199,6 @@ fun AppNavigation(
         }
         dialog<EditQuestionRoute>{ navBackStackEntry ->
             val route: EditQuestionRoute = navBackStackEntry.toRoute()
-            val questions = viewModel.questions.collectAsState()
 
             TopicQuestionDialog(
                 dialogHeader = {
@@ -206,7 +208,7 @@ fun AppNavigation(
                         fontWeight = FontWeight.SemiBold,
                     )
                 },
-                selectedQuestion = questions.value.find { it.id == route.questionId },
+                selectedQuestion = questions.find { it.id == route.questionId },
                 onDismissRequest = { navController.popBackStack() },
                 onConfirmRequest = {
                     question -> viewModel.updateQuestion(question)
