@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.Question
 import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.viewmodel.QuizViewModel
@@ -92,9 +94,9 @@ fun QuizPlayScreen(
             questions = topicQuestions,
             onBackClick = onBackClick,
             onFinishClick = {
-                questionToAttempt, quizEndTime -> viewModel.addAttempt(
+                    questionAttempts, quizEndTime -> viewModel.addAttempt(
                     topicId = topic?.id ?: -1,
-                    questionToAttempt = questionToAttempt,
+                    questionAttempts = questionAttempts,
                     questions = topicQuestions,
                     start = start,
                     end = quizEndTime
@@ -196,24 +198,24 @@ fun QuizQuestionList(
     questions: List<Question>,
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit,
-    onFinishClick: (Map<Int, String>, Long) -> Unit
+    onFinishClick: (List<QuestionAttempt>, Long) -> Unit
 ) {
     val fillInQuestionAnswerState = rememberTextFieldState("")
     val (selectedOption, onOptionSelected) = rememberSaveable { mutableStateOf("") }
-    val questionToAttempt = rememberSaveable { mutableMapOf<Int, String>() }
-    val questionIndex = rememberSaveable { mutableIntStateOf(0) }
+    val questionAttempts = rememberSaveable { mutableStateListOf<QuestionAttempt>() }
+    var questionIndex by rememberSaveable { mutableIntStateOf(0) }
     val numberOfQuestions = questions.count()
 
-    val correctAnswers = rememberSaveable(questionIndex.intValue) {
-        questionToAttempt.count { item ->
-            questions.find { it.id == item.key }?.correctAnswer == item.value
+    val correctAnswers = rememberSaveable(questionIndex) {
+        questionAttempts.count { questionAttempt ->
+            questionAttempt.isCorrect
         }
     }
 
     Column(modifier = modifier.padding(10.dp).fillMaxWidth()) {
-        if (questionIndex.intValue <= numberOfQuestions - 1) {
+        if (questionIndex <= numberOfQuestions - 1) {
             QuizQuestionCard(
-                question = questions[questionIndex.intValue],
+                question = questions[questionIndex],
                 fillInQuestionTextFieldState = fillInQuestionAnswerState,
                 multipleChoiceQuestionSelectedOption = selectedOption,
                 multipleChoiceQuestionOnOptionSelected = onOptionSelected
@@ -224,28 +226,38 @@ fun QuizQuestionList(
             OutlinedButton(
                 modifier = Modifier.align(Alignment.End),
                 onClick = {
-                    when (questions[questionIndex.intValue].type) {
-                        QuestionType.FILL_IN -> questionToAttempt[questions[questionIndex.intValue].id] = fillInQuestionAnswerState.text.toString().trim()
-                        QuestionType.MULTIPLE_CHOICE -> questionToAttempt[questions[questionIndex.intValue].id] = selectedOption.trim()
+                    when (questions[questionIndex].type) {
+                        QuestionType.FILL_IN -> questionAttempts.add(
+                            QuestionAttempt(
+                                questions[questionIndex],
+                                userAnswer = fillInQuestionAnswerState.text.toString().trim()
+                            )
+                        )
+                        QuestionType.MULTIPLE_CHOICE -> questionAttempts.add(
+                            QuestionAttempt(
+                                question = questions[questionIndex],
+                                userAnswer = selectedOption.trim()
+                            )
+                        )
                     }
 
                     fillInQuestionAnswerState.setTextAndPlaceCursorAtEnd("")
                     onOptionSelected("")
-                    questionIndex.intValue++
+                    ++questionIndex
 
-                    if (numberOfQuestions == questionIndex.intValue) {
-                        onFinishClick(questionToAttempt, Clock.System.now().toEpochMilliseconds())
+                    if (numberOfQuestions == questionIndex) {
+                        onFinishClick(questionAttempts, Clock.System.now().toEpochMilliseconds())
                     }
                 }
             ) {
                 Text(
-                    text = if (numberOfQuestions - 1 == questionIndex.intValue) "Finish" else "Next question",
+                    text = if (numberOfQuestions - 1 == questionIndex) "Finish" else "Next question",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Icon(
                     imageVector =
-                        if (numberOfQuestions - 1 == questionIndex.intValue) Icons.Filled.Check
+                        if (numberOfQuestions - 1 == questionIndex) Icons.Filled.Check
                         else Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = "Next question"
                 )

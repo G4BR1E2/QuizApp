@@ -3,7 +3,9 @@ package com.example.quizapp.data.model
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(
     foreignKeys = [ForeignKey(
         entity = Topic::class,

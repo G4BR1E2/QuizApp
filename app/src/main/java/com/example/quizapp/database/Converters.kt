@@ -1,6 +1,7 @@
 package com.example.quizapp.database
 
 import androidx.room.TypeConverter
+import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.QuestionType
 import kotlinx.serialization.json.Json
 
@@ -18,8 +19,8 @@ class Converters {
     fun toOptionsList(value: String): List<String> = Json.decodeFromString(value)
 
     @TypeConverter
-    fun fromQuestionToAttemptMap(value: Map<Int, String>): String = Json.encodeToString(value)
+    fun fromQuestionAttemptsList(value: List<QuestionAttempt>): String = Json.encodeToString(value)
 
     @TypeConverter
-    fun toQuestionToAttemptMap(value: String): Map<Int, String> = Json.decodeFromString(value)
+    fun toQuestionAttemptsList(value: String): List<QuestionAttempt> = Json.decodeFromString(value)
 }

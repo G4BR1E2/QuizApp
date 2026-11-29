@@ -3,6 +3,15 @@ package com.example.quizapp.data.model
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class QuestionAttempt(
+    val question: Question,
+    val userAnswer: String
+) {
+    val isCorrect: Boolean get() = question.correctAnswer.trim().equals(userAnswer.trim(), true)
+}
 
 @Entity(
     foreignKeys = [ForeignKey(
@@ -21,5 +30,5 @@ data class Attempt(
     val start: Long,
     val end: Long,
     val topicId: Int,
-    val questionToAttempt: Map<Int, String>) {
-}
+    val questionAttempts: List<QuestionAttempt>
+)

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.Question
+import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.Topic
 import com.example.quizapp.database.QuizDatabase
 import kotlinx.coroutines.flow.SharingStarted
@@ -96,21 +97,21 @@ class QuizViewModel(val quizDatabase: QuizDatabase) : ViewModel() {
 
     fun addAttempt(
         topicId: Int,
-        questionToAttempt: Map<Int, String>,
+        questionAttempts: List<QuestionAttempt>,
         questions: List<Question>,
         start: Long,
         end: Long
     ) {
         viewModelScope.launch {
             val nextAttemptNumber = attemptDao.getNumberOfAttempts(topicId) + 1
-            val score = questions.count { it.correctAnswer == questionToAttempt[it.id] }
+            val score = questionAttempts.count { it.isCorrect }
 
             attemptDao.insertAttempt(Attempt(
                 attemptNumber = nextAttemptNumber,
                 score = score,
                 totalQuestions = questions.count(),
                 topicId = topicId,
-                questionToAttempt = questionToAttempt,
+                questionAttempts = questionAttempts,
                 start = start,
                 end = end
             ))

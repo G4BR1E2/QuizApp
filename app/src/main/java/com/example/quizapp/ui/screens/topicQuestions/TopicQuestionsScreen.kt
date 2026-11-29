@@ -1,17 +1,20 @@
 package com.example.quizapp.ui.screens.topicQuestions
 
+import android.os.Parcelable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,15 +24,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.QuestionMark
@@ -38,9 +44,12 @@ import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,17 +70,40 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.versionedparcelable.ParcelField
 import com.example.quizapp.data.model.Question
+import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.ui.components.DeleteDialog
 import com.example.quizapp.viewmodel.QuizViewModel
+import kotlinx.parcelize.Parcelize
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Parcelize
+data class QuestionFilters(
+    val selectedQuestionTypes: Set<QuestionType> = emptySet()
+) : Parcelable {
+    val hasFilters: Boolean get() = selectedQuestionTypes.isNotEmpty()
+}
+
+fun List<Question>.applyQuestionFilters(filters: QuestionFilters): List<Question> {
+    return if (filters.hasFilters) this.filter {
+        it.type in filters.selectedQuestionTypes
+    } else this
+}
+
+enum class SortOption(val text: String) {
+    ASC("Ascending (A-Z)"),
+    DESC("Descending (Z-A)")
+}
+
 @Composable
 fun TopicQuestionsScreen(
     topicId: Int,
@@ -80,7 +112,7 @@ fun TopicQuestionsScreen(
     onNavigateToNewQuestionDialog: (topicId: Int) -> Unit,
     onNavigateToEditQuestionDialog: (questionId: Int) -> Unit
 ) {
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val questions by viewModel.questions.collectAsStateWithLifecycle()
     val topics by viewModel.topics.collectAsStateWithLifecycle()
 
@@ -92,6 +124,18 @@ fun TopicQuestionsScreen(
     var isEnabledEditMode by rememberSaveable { mutableStateOf(false) }
     val selectedQuestionIds = rememberSaveable { mutableStateSetOf<Int>() }
     var isOpenDeleteQuestionsDialog by rememberSaveable { mutableStateOf(false) }
+
+    var selectedSortOption by rememberSaveable { mutableStateOf<SortOption?>(null) }
+    var filters by rememberSaveable { mutableStateOf(QuestionFilters()) }
+    val sortedAndFilteredTopicQuestions = remember(topicQuestions,selectedSortOption, filters) {
+        topicQuestions.applyQuestionFilters(filters).let { list ->
+            when (selectedSortOption) {
+                SortOption.ASC -> list.sortedBy { it.questionText }
+                SortOption.DESC -> list.sortedByDescending { it.questionText }
+                null -> list
+            }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(),
@@ -114,7 +158,8 @@ fun TopicQuestionsScreen(
                 onCancelEditClick = {
                     selectedQuestionIds.clear()
                     isEnabledEditMode = false
-                }
+                },
+                onSortOptionSelected = { sortOption -> selectedSortOption = sortOption }
             )
         },
         bottomBar = {
@@ -130,7 +175,9 @@ fun TopicQuestionsScreen(
                     }
                     false -> {
                         Box(
-                            modifier = Modifier.fillMaxWidth().padding(end = 20.dp, bottom = 20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 20.dp, bottom = 20.dp),
                             contentAlignment = Alignment.BottomEnd
                         ) {
                             ExtendedFloatingActionButton(
@@ -145,42 +192,87 @@ fun TopicQuestionsScreen(
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { padding ->
-        if (topicQuestions.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    modifier = Modifier.padding(20.dp),
-                    text = "No questions yet. Add a question to get started.",
-                    textAlign = TextAlign.Center
-                )
+        Column(modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (isEnabledEditMode) padding.calculateTopPadding() else 0.dp, start = 16.dp, end = 16.dp)) {
+            if (topicQuestions.isNotEmpty()) {
+                AnimatedVisibility(!isEnabledEditMode) {
+                    QuestionFilterChips(
+                        modifier = Modifier,
+                        onChipToggle = { updatedFilters -> filters = updatedFilters },
+                        questionFilters = filters,
+                        onFiltersClear = { filters = QuestionFilters() }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            when {
+                topicQuestions.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            modifier = Modifier.padding(20.dp),
+                            text = "No questions yet. Add a question to get started.",
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                sortedAndFilteredTopicQuestions.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "No questions that match the selected filters.",
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                modifier = Modifier.clickable(
+                                    onClick = { filters = QuestionFilters() }
+                                ),
+                                text = "Clear filters",
+                                style = TextStyle(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textDecoration = TextDecoration.Underline,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    QuestionList(
+                        modifier = Modifier.fillMaxSize(),
+                        selectedQuestionIds = selectedQuestionIds.toSet(),
+                        questions = sortedAndFilteredTopicQuestions,
+                        onEditQuestionClick = { questionId -> onNavigateToEditQuestionDialog(questionId) },
+                        onDeleteQuestionClick = {
+                                questionId -> selectedQuestionId = questionId
+                        },
+                        onLongQuestionClick = { questionId ->
+                            if (isEnabledEditMode) { selectedQuestionIds.clear() }
+                            else { selectedQuestionIds.add(questionId) }
+                            isEnabledEditMode = !isEnabledEditMode
+                        },
+                        isEditMode = isEnabledEditMode,
+                        onCheckedChanged = { questionId ->
+                            if (questionId in selectedQuestionIds) { selectedQuestionIds.remove(questionId) }
+                            else { selectedQuestionIds.add(questionId) }
+                        }
+                    )
+                }
             }
         }
-        else {
-            QuestionList(
-                selectedQuestionIds = selectedQuestionIds.toSet(),
-                questions = topicQuestions,
-                modifier = Modifier.padding(padding),
-                onEditQuestionClick = { questionId -> onNavigateToEditQuestionDialog(questionId) },
-                onDeleteQuestionClick = {
-                        questionId -> selectedQuestionId = questionId
-                },
-                onLongQuestionClick = { questionId ->
-                    if (isEnabledEditMode) { selectedQuestionIds.clear() }
-                    else { selectedQuestionIds.add(questionId) }
-                    isEnabledEditMode = !isEnabledEditMode
-                },
-                isEditMode = isEnabledEditMode,
-                onCheckedChanged = { questionId ->
-                    if (questionId in selectedQuestionIds) { selectedQuestionIds.remove(questionId) }
-                    else { selectedQuestionIds.add(questionId) }
-                }
-            )
-        }
-
 
         if (selectedQuestionId != null) {
             DeleteDialog(
@@ -225,6 +317,56 @@ fun TopicQuestionsScreen(
 }
 
 @Composable
+fun QuestionFilterChips(
+    modifier: Modifier = Modifier,
+    onChipToggle: (QuestionFilters) -> Unit,
+    questionFilters: QuestionFilters,
+    onFiltersClear: () -> Unit
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        FilterChip(
+            onClick = onFiltersClear,
+            selected = questionFilters.selectedQuestionTypes.isEmpty(),
+            label = { Text("All") },
+            leadingIcon =
+                if (questionFilters.selectedQuestionTypes.isEmpty()) {
+                    { Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                } else null
+        )
+
+        QuestionType.entries.forEach { type ->
+            FilterChip(
+                onClick = {
+                    val selectedQuestionTypes = questionFilters.selectedQuestionTypes
+
+                    val updatedFilters = questionFilters.copy(
+                        selectedQuestionTypes =
+                            if (selectedQuestionTypes.contains(type)) {
+                                selectedQuestionTypes.minus(type)
+                            }
+                            else when {
+                                selectedQuestionTypes.count() + 1 == QuestionType.entries.count() -> emptySet()
+                                else -> selectedQuestionTypes.plus(type)
+                            }
+                    )
+
+                    onChipToggle(updatedFilters)
+                },
+                selected = questionFilters.selectedQuestionTypes.contains(type),
+                label = { Text(type.text) },
+                leadingIcon =
+                    if (questionFilters.selectedQuestionTypes.contains(type)) {
+                        { Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else null
+            )
+        }
+    }
+}
+
+@Composable
 fun TopicQuestionsBottomAppBar(
     buttonEnabled: Boolean,
     onDeleteClick: () -> Unit
@@ -254,42 +396,61 @@ fun TopicQuestionsTopAppBar(
     scrollBehavior: TopAppBarScrollBehavior,
     onBackClick: () -> Unit,
     isEnabledEditMode: Boolean,
-    onCancelEditClick: () -> Unit
+    onCancelEditClick: () -> Unit,
+    onSortOptionSelected: (SortOption) -> Unit
 ) {
     CenterAlignedTopAppBar(
-        modifier = Modifier,
-        scrollBehavior = scrollBehavior,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
         title = title,
+        scrollBehavior = scrollBehavior,
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         navigationIcon = {
-            AnimatedVisibility(
-                visible = !isEnabledEditMode,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                IconButton(onClick = onBackClick) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back button")
-                }
-            }
-            AnimatedVisibility(
-                visible = isEnabledEditMode,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                IconButton(onClick = onCancelEditClick) {
-                    Icon(Icons.Filled.Cancel, contentDescription = "Quiz edit mode button")
+            AnimatedContent(
+                targetState = isEnabledEditMode
+            ) { isEditMode ->
+                when (isEditMode) {
+                    true -> {
+                        IconButton(onClick = onCancelEditClick) {
+                            Icon(Icons.Filled.Cancel, contentDescription = "Quiz edit mode button")
+                        }
+                    }
+                    false -> {
+                        IconButton(onClick = onBackClick) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back button")
+                        }
+                    }
                 }
             }
         },
+        actions = {
+            var expanded by remember { mutableStateOf(false) }
+
+            Box() {
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort questions")
+                }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    SortOption.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(text = option.text) },
+                            onClick = {
+                                expanded = false
+                                onSortOptionSelected(option)
+                            }
+                        )
+                    }
+                }
+            }
+        }
     )
 }
 
 @Composable
 fun QuestionList(
-    questions: List<Question>,
     modifier: Modifier = Modifier,
+    questions: List<Question>,
     selectedQuestionIds: Set<Int>,
     onEditQuestionClick: (Int) -> Unit,
     onDeleteQuestionClick: (Int) -> Unit,
@@ -298,19 +459,18 @@ fun QuestionList(
     onCheckedChanged: (Int) -> Unit
 ) {
     val listState = rememberLazyListState()
-    LaunchedEffect(questions.maxOf { it.id }) {
+    LaunchedEffect(questions.maxOfOrNull { it.id }) {
         listState.animateScrollToItem(0)
     }
 
     LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(10.dp),
+        modifier = modifier,
         state = listState,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        items(questions) { question ->
+        items(questions, key = { it.id }) { question ->
             QuestionCard(
+                modifier = Modifier.animateItem(),
                 question = question,
                 onEditClick = { onEditQuestionClick(question.id) },
                 onDeleteClick = { onDeleteQuestionClick(question.id) },
@@ -325,6 +485,7 @@ fun QuestionList(
 
 @Composable
 fun QuestionCard(
+    modifier: Modifier = Modifier,
     question: Question,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -339,7 +500,7 @@ fun QuestionCard(
     )
 
     ElevatedCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .combinedClickable(
                 onClick = {

@@ -81,7 +81,13 @@ fun Question.validate(): InvalidQuestionError {
 }
 
 @Composable
-fun TopicQuestionDialog(dialogHeader: @Composable () -> Unit, selectedQuestion: Question? = null, topicId: Int? = null, onDismissRequest: () -> Unit, onConfirmRequest: (Question) -> Unit) {
+fun TopicQuestionDialog(
+    dialogHeader: @Composable () -> Unit,
+    selectedQuestion: Question? = null,
+    topicId: Int? = null,
+    onDismissRequest: () -> Unit,
+    onConfirmRequest: (Question) -> Unit
+) {
     val questionTextTextFieldState = rememberTextFieldState(selectedQuestion?.questionText ?: "")
     val fillInQuestionTextFieldState = rememberTextFieldState(
         if (selectedQuestion?.type == QuestionType.FILL_IN) selectedQuestion.correctAnswer else ""
