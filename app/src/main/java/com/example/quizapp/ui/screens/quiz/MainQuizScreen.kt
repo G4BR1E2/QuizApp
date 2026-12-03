@@ -8,7 +8,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.viewmodel.QuizViewModel
@@ -30,6 +32,34 @@ fun MainQuizScreen(
     val topics by viewModel.topics.collectAsStateWithLifecycle()
     val questions by viewModel.questions.collectAsStateWithLifecycle()
     val attempts by viewModel.attempts.collectAsStateWithLifecycle()
+
+    var attemptFilters by rememberSaveable { mutableStateOf(AttemptFilters()) }
+    var selectedAttemptSortOption by rememberSaveable { mutableStateOf(AttemptSortOption.START_TIME_DESC) }
+
+    val sortedAndFilteredAttempts = remember(attempts, selectedAttemptSortOption) {
+        attempts.let { list ->
+            when (selectedAttemptSortOption) {
+                AttemptSortOption.SCORE_ASC -> {
+                    list.sortedBy { it.score }
+                }
+                AttemptSortOption.SCORE_DESC -> {
+                    list.sortedByDescending { it.score }
+                }
+                AttemptSortOption.START_TIME_ASC -> {
+                    list.sortedBy { it.start }
+                }
+                AttemptSortOption.START_TIME_DESC -> {
+                    list.sortedByDescending { it.start }
+                }
+                AttemptSortOption.TOTAL_TIME_ASC -> {
+                    list.sortedBy { it.end - it.start }
+                }
+                AttemptSortOption.TOTAL_TIME_DESC -> {
+                    list.sortedByDescending { it.end - it.start }
+                }
+            }
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -56,9 +86,11 @@ fun MainQuizScreen(
             )
             QuizTab.QUIZ_ATTEMPTS -> QuizAttemptsTab(
                 modifier = Modifier.fillMaxSize(),
-                attempts = attempts,
+                attempts = sortedAndFilteredAttempts,
                 topics = topics,
-                onAttemptDetailsClick = { attemptId -> onNavigateToAttemptDetailsScreen(attemptId) }
+                onAttemptDetailsClick = { attemptId -> onNavigateToAttemptDetailsScreen(attemptId) },
+                onSelectedSortOption = { sortOption -> selectedAttemptSortOption = sortOption },
+                selectedSortOption = selectedAttemptSortOption
             )
         }
     }

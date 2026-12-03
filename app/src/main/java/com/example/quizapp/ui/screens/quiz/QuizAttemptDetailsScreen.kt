@@ -115,32 +115,28 @@ fun QuizAttemptsDetailsScreen(
             }
         }
         else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth().padding(
-                        start = 16.dp,
-                        top = 16.dp,
-                        end = 16.dp
-                    ),
-                    shape = RectangleShape,
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    AttemptDetailsSummary(modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp), attempt = attempt)
-                }
-
-                QuestionDetailsList(
-                    modifier = Modifier.weight(1f),
-                    questionAttempts = attempt.questionAttempts,
-                    displayAxis = displayAxis
-                )
-            }
+            QuestionDetailsList(
+                modifier = Modifier.padding(padding),
+                attempt = attempt,
+                displayAxis = displayAxis
+            )
         }
+    }
+}
+
+@Composable
+fun AttemptDetailsCard(modifier: Modifier = Modifier, attempt: Attempt) {
+    OutlinedCard(
+        modifier = modifier,
+        shape = RectangleShape,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        AttemptDetailsSummary(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            attempt = attempt
+        )
     }
 }
 
@@ -196,21 +192,28 @@ fun AttemptDetailsTopAppBar(
 @Composable
 fun QuestionDetailsList(
     modifier: Modifier = Modifier,
-    questionAttempts: List<QuestionAttempt>,
+    attempt: Attempt,
     displayAxis: DisplayAxis
 ) {
+    val questionAttempts = attempt.questionAttempts
     val pagerState = rememberPagerState { questionAttempts.count() }
 
     when (displayAxis) {
         DisplayAxis.HORIZONTAL -> {
-            HorizontalPager(
-                modifier = modifier,
-                state = pagerState,
-                verticalAlignment = Alignment.CenterVertically,
-                pageSpacing = 16.dp,
-                contentPadding = PaddingValues(horizontal = 16.dp)
-            ) { page ->
-                QuestionDetailsCard(questionAttempt = questionAttempts[page])
+            Box(modifier = modifier.fillMaxSize()) {
+                AttemptDetailsCard(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).align(Alignment.TopCenter),
+                    attempt = attempt
+                )
+                HorizontalPager(
+                    modifier = modifier.fillMaxSize().align(Alignment.Center),
+                    state = pagerState,
+                    verticalAlignment = Alignment.CenterVertically,
+                    pageSpacing = 16.dp,
+                    contentPadding = PaddingValues(horizontal = 16.dp)
+                ) { page ->
+                    QuestionDetailsCard(questionAttempt = questionAttempts[page])
+                }
             }
         }
         DisplayAxis.VERTICAL -> {
@@ -219,6 +222,13 @@ fun QuestionDetailsList(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(16.dp)
             ) {
+                item {
+                    AttemptDetailsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        attempt = attempt
+                    )
+                }
+
                 items(questionAttempts) { questionAttempt ->
                     QuestionDetailsCard(questionAttempt = questionAttempt)
                 }

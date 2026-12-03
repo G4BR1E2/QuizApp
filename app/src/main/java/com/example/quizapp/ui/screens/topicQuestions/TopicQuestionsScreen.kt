@@ -94,7 +94,7 @@ fun List<Question>.applyQuestionFilters(filters: QuestionFilters): List<Question
     } else this
 }
 
-enum class SortOption(val text: String) {
+enum class QuestionSortOption(val text: String) {
     ASC("Ascending (A-Z)"),
     DESC("Descending (Z-A)")
 }
@@ -120,13 +120,13 @@ fun TopicQuestionsScreen(
     val selectedQuestionIds = rememberSaveable { mutableStateSetOf<Int>() }
     var isOpenDeleteQuestionsDialog by rememberSaveable { mutableStateOf(false) }
 
-    var selectedSortOption by rememberSaveable { mutableStateOf<SortOption?>(null) }
+    var selectedSortOption by rememberSaveable { mutableStateOf<QuestionSortOption?>(null) }
     var filters by rememberSaveable { mutableStateOf(QuestionFilters()) }
     val sortedAndFilteredTopicQuestions = remember(topicQuestions,selectedSortOption, filters) {
         topicQuestions.applyQuestionFilters(filters).let { list ->
             when (selectedSortOption) {
-                SortOption.ASC -> list.sortedBy { it.questionText }
-                SortOption.DESC -> list.sortedByDescending { it.questionText }
+                QuestionSortOption.ASC -> list.sortedBy { it.questionText }
+                QuestionSortOption.DESC -> list.sortedByDescending { it.questionText }
                 null -> list
             }
         }
@@ -392,7 +392,7 @@ fun TopicQuestionsTopAppBar(
     onBackClick: () -> Unit,
     isEnabledEditMode: Boolean,
     onCancelEditClick: () -> Unit,
-    onSortOptionSelected: (SortOption) -> Unit
+    onSortOptionSelected: (QuestionSortOption) -> Unit
 ) {
     CenterAlignedTopAppBar(
         title = title,
@@ -427,7 +427,7 @@ fun TopicQuestionsTopAppBar(
                     expanded = expanded,
                     onDismissRequest = { expanded = false }
                 ) {
-                    SortOption.entries.forEach { option ->
+                    QuestionSortOption.entries.forEach { option ->
                         DropdownMenuItem(
                             text = { Text(text = option.text) },
                             onClick = {
@@ -490,7 +490,7 @@ fun QuestionCard(
     onCheckChanged: () -> Unit
 ) {
     var expanded by rememberSaveable(isEditMode) { mutableStateOf(false) }
-    val arrowRotation = animateFloatAsState(
+    val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
     )
 
@@ -616,7 +616,7 @@ fun QuestionCard(
             Icon(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .rotate(arrowRotation.value),
+                    .rotate(arrowRotation),
                 imageVector = Icons.Filled.ArrowDropDown,
                 contentDescription = "Drop down arrow"
             )
