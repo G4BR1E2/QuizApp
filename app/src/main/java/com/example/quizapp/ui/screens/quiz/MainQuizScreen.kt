@@ -36,27 +36,18 @@ fun MainQuizScreen(
     var attemptFilters by rememberSaveable { mutableStateOf(AttemptFilters()) }
     var selectedAttemptSortOption by rememberSaveable { mutableStateOf(AttemptSortOption.START_TIME_DESC) }
 
-    val sortedAndFilteredAttempts = remember(attempts, selectedAttemptSortOption) {
-        attempts.let { list ->
+    val earliestAttemptDate = remember(attempts) { attempts.minOfOrNull { it.start } }
+    val latestAttemptDate = remember(attempts) { attempts.maxOfOrNull { it.end } }
+
+    val sortedAndFilteredAttempts = remember(attempts, selectedAttemptSortOption, attemptFilters) {
+        attempts.applyFilters(attemptFilters).let { list ->
             when (selectedAttemptSortOption) {
-                AttemptSortOption.SCORE_ASC -> {
-                    list.sortedBy { it.score }
-                }
-                AttemptSortOption.SCORE_DESC -> {
-                    list.sortedByDescending { it.score }
-                }
-                AttemptSortOption.START_TIME_ASC -> {
-                    list.sortedBy { it.start }
-                }
-                AttemptSortOption.START_TIME_DESC -> {
-                    list.sortedByDescending { it.start }
-                }
-                AttemptSortOption.TOTAL_TIME_ASC -> {
-                    list.sortedBy { it.end - it.start }
-                }
-                AttemptSortOption.TOTAL_TIME_DESC -> {
-                    list.sortedByDescending { it.end - it.start }
-                }
+                AttemptSortOption.SCORE_ASC -> list.sortedBy { it.score }
+                AttemptSortOption.SCORE_DESC -> list.sortedByDescending { it.score }
+                AttemptSortOption.START_TIME_ASC -> list.sortedBy { it.start }
+                AttemptSortOption.START_TIME_DESC -> list.sortedByDescending { it.start }
+                AttemptSortOption.TOTAL_TIME_ASC -> list.sortedBy { it.end - it.start }
+                AttemptSortOption.TOTAL_TIME_DESC -> list.sortedByDescending { it.end - it.start }
             }
         }
     }
@@ -90,7 +81,10 @@ fun MainQuizScreen(
                 topics = topics,
                 onAttemptDetailsClick = { attemptId -> onNavigateToAttemptDetailsScreen(attemptId) },
                 onSelectedSortOption = { sortOption -> selectedAttemptSortOption = sortOption },
-                selectedSortOption = selectedAttemptSortOption
+                selectedSortOption = selectedAttemptSortOption,
+                filters = attemptFilters,
+                earliestAttemptDate = earliestAttemptDate,
+                latestAttemptDate = latestAttemptDate
             )
         }
     }
