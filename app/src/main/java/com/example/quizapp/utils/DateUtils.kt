@@ -1,5 +1,6 @@
 package com.example.quizapp.utils
 
+import androidx.compose.material3.SelectableDates
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -20,4 +21,30 @@ fun Long.toFormattedDate(): String {
 
 fun getDateDaysAgoMillis(days: Long): Long {
     return LocalDate.now(ZoneId.systemDefault()).minusDays(days).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+}
+
+class AttemptSelectableDates(val start: Long, val end: Long) : SelectableDates {
+    private val startUtc = Instant.ofEpochMilli(start)
+        .atZone(ZoneId.systemDefault())
+        .toLocalDate()
+        .atStartOfDay(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
+    private val endUtc = Instant.ofEpochMilli(end)
+        .atZone(ZoneId.systemDefault())
+        .toLocalDate()
+        .atStartOfDay(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
+
+    private val startYear = Instant.ofEpochMilli(startUtc).atZone(ZoneOffset.UTC).year
+    private val endYear = Instant.ofEpochMilli(endUtc).atZone(ZoneOffset.UTC).year
+
+    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+        return (utcTimeMillis in startUtc..endUtc)
+    }
+
+    override fun isSelectableYear(year: Int): Boolean {
+        return (year in startYear..endYear)
+    }
 }

@@ -42,8 +42,8 @@ fun MainQuizScreen(
     val sortedAndFilteredAttempts = remember(attempts, selectedAttemptSortOption, attemptFilters) {
         attempts.applyFilters(attemptFilters).let { list ->
             when (selectedAttemptSortOption) {
-                AttemptSortOption.SCORE_ASC -> list.sortedBy { it.score }
-                AttemptSortOption.SCORE_DESC -> list.sortedByDescending { it.score }
+                AttemptSortOption.SCORE_ASC -> list.sortedBy { it.score.toFloat() / it.totalQuestions.toFloat() }
+                AttemptSortOption.SCORE_DESC -> list.sortedByDescending { it.score.toFloat() / it.totalQuestions.toFloat() }
                 AttemptSortOption.START_TIME_ASC -> list.sortedBy { it.start }
                 AttemptSortOption.START_TIME_DESC -> list.sortedByDescending { it.start }
                 AttemptSortOption.TOTAL_TIME_ASC -> list.sortedBy { it.end - it.start }
@@ -78,11 +78,13 @@ fun MainQuizScreen(
             QuizTab.QUIZ_ATTEMPTS -> QuizAttemptsTab(
                 modifier = Modifier.fillMaxSize(),
                 attempts = sortedAndFilteredAttempts,
+                attemptsCount = attempts.count(),
                 topics = topics,
                 onAttemptDetailsClick = { attemptId -> onNavigateToAttemptDetailsScreen(attemptId) },
                 onSelectedSortOption = { sortOption -> selectedAttemptSortOption = sortOption },
                 selectedSortOption = selectedAttemptSortOption,
                 filters = attemptFilters,
+                onAttemptsFilter = { filters -> attemptFilters = filters },
                 earliestAttemptDate = earliestAttemptDate,
                 latestAttemptDate = latestAttemptDate
             )

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,8 +29,11 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DropdownMenu
@@ -45,12 +49,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberRangeSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,14 +69,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.Topic
+import com.example.quizapp.utils.AttemptSelectableDates
 import com.example.quizapp.utils.getDateDaysAgoMillis
 import com.example.quizapp.utils.toFormattedDate
 import kotlinx.parcelize.Parcelize
@@ -143,17 +153,19 @@ enum class DateSelection {
 fun QuizAttemptsTab(
     modifier: Modifier = Modifier,
     attempts: List<Attempt>,
+    attemptsCount: Int,
     topics: List<Topic>,
     onAttemptDetailsClick: (Int) -> Unit,
     onSelectedSortOption: (AttemptSortOption) -> Unit,
     selectedSortOption: AttemptSortOption,
     filters: AttemptFilters,
+    onAttemptsFilter: (AttemptFilters) -> Unit,
     earliestAttemptDate: Long?,
     latestAttemptDate: Long?,
 ) {
     var isOpenFiltersBottomSheet by rememberSaveable { mutableStateOf(false) }
 
-    if (attempts.isEmpty()) {
+    if (attemptsCount == 0) {
         Box(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -184,9 +196,19 @@ fun QuizAttemptsTab(
             items(attempts) { attempt ->
                 AttemptCard(
                     attempt = attempt,
-                    topicName = topics.find { it.id == attempt.topicId }!!.name,
+                    topicName = topics.find { it.id == attempt.topicId }?.name ?: "Unknown topic",
                     onDetailsClick = { onAttemptDetailsClick(attempt.id) }
                 )
+            }
+
+            if (attempts.isEmpty()) {
+                item {
+                    Text(
+                        modifier = Modifier.padding(20.dp),
+                        text = "No attempts match the selected filters.",
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }
@@ -195,7 +217,7 @@ fun QuizAttemptsTab(
         AttemptFiltersBottomSheet(
             filters = filters,
             topics = topics,
-            onApplyFilters = {},
+            onApplyFilters = { filters -> onAttemptsFilter(filters) },
             onDismissRequest = { isOpenFiltersBottomSheet = false },
             earliestAttemptDate = earliestAttemptDate,
             latestAttemptDate = latestAttemptDate
@@ -285,182 +307,341 @@ fun AttemptFiltersBottomSheet(
 ) {
     var selectedFilters by rememberSaveable { mutableStateOf(filters) }
 
-    val rangeSliderState = rememberRangeSliderState(
+    val scoreRangeSliderState = rememberRangeSliderState(
         startValue = filters.minScorePercent?.toFloat() ?: 0f,
         endValue = filters.maxScorePercent?.toFloat() ?: 100f,
         steps = 99,
         trackRange = 0f..100f
     )
+
+    val initialMinTimeMinutes = (filters.minTotalTime?.toFloat() ?: 0f) / 60f
+    val initialMaxTimeMinutes = (filters.maxTotalTime?.toFloat() ?: 3600f) / 60f
+    val totalTimeRangeSliderState = rememberRangeSliderState(
+        startValue = initialMinTimeMinutes,
+        endValue = initialMaxTimeMinutes,
+        steps = 59,
+        trackRange = 0f..60f
+    )
+
+    val selectableDates = remember(earliestAttemptDate, latestAttemptDate) {
+        if (earliestAttemptDate != null && latestAttemptDate != null) AttemptSelectableDates(earliestAttemptDate, latestAttemptDate)
+        else DatePickerDefaults.AllDates
+    }
+
     val datePickerFromState = rememberDatePickerState(
-        initialSelectedDateMillis = selectedFilters.dateFrom ?: earliestAttemptDate
+        initialSelectedDateMillis = filters.dateFrom ?: earliestAttemptDate,
+        selectableDates = selectableDates
     )
     val datePickerToState = rememberDatePickerState(
-        initialSelectedDateMillis = selectedFilters.dateTo ?: latestAttemptDate
+        initialSelectedDateMillis = filters.dateTo ?: latestAttemptDate,
+        selectableDates = selectableDates
     )
 
     var isOpenDatePickerFrom by rememberSaveable { mutableStateOf(false) }
     var isOpenDatePickerTo by rememberSaveable { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
-    ) {
+    val selectAllTopicsCheckboxState = rememberSaveable(selectedFilters.selectedTopicIds, topics) {
+        when {
+            topics.isEmpty() -> ToggleableState.Off
+            selectedFilters.selectedTopicIds.count() == topics.count() -> ToggleableState.On
+            selectedFilters.selectedTopicIds.isEmpty() -> ToggleableState.Off
+            else -> ToggleableState.Indeterminate
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismissRequest) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 20.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(vertical = 12.dp, horizontal = 20.dp),
         ) {
-            Text(
-                text = "Filters",
-                style = MaterialTheme.typography.titleLarge
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f, false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Filters",
+                    style = MaterialTheme.typography.titleLarge
+                )
+
+                HorizontalDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(text = "Score range", style = MaterialTheme.typography.titleMedium)
+                    Text(text = "${scoreRangeSliderState.startValue.roundToInt()}% - ${scoreRangeSliderState.endValue.roundToInt()}%")
+                }
+                RangeSlider(
+                    state = scoreRangeSliderState,
+                    onValueChange = { range ->
+                        scoreRangeSliderState.startValue = range.start
+                        scoreRangeSliderState.endValue = range.endInclusive
+                    }
+                )
+
+                HorizontalDivider()
+
+                Text(text = "Date range", style = MaterialTheme.typography.titleMedium)
+
+                val dateSelection = when {
+                    selectedFilters.dateFrom == null && selectedFilters.dateTo == null -> DateSelection.ALL_TIME
+                    selectedFilters.dateFrom == getDateDaysAgoMillis(7) && selectedFilters.dateTo == null -> DateSelection.LAST_7_DAYS
+                    selectedFilters.dateFrom == getDateDaysAgoMillis(30) && selectedFilters.dateTo == null -> DateSelection.LAST_30_DAYS
+                    else -> DateSelection.CUSTOM
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    FilterChip(
+                        selected = dateSelection == DateSelection.ALL_TIME,
+                        onClick = {
+                            selectedFilters = selectedFilters.copy(dateFrom = null, dateTo = null)
+                            datePickerFromState.selectedDateMillis = earliestAttemptDate
+                            datePickerToState.selectedDateMillis = latestAttemptDate
+                        },
+                        label = {
+                            Text("All time")
+                        }
+                    )
+                    FilterChip(
+                        selected = dateSelection == DateSelection.LAST_7_DAYS,
+                        onClick = {
+                            selectedFilters = selectedFilters.copy(
+                                dateFrom = getDateDaysAgoMillis(7),
+                                dateTo = null
+                            )
+                            datePickerFromState.selectedDateMillis = getDateDaysAgoMillis(7)
+                            datePickerToState.selectedDateMillis = latestAttemptDate
+                        },
+                        label = {
+                            Text("Last 7 days")
+                        }
+                    )
+                    FilterChip(
+                        selected = dateSelection == DateSelection.LAST_30_DAYS,
+                        onClick = {
+                            selectedFilters = selectedFilters.copy(
+                                dateFrom = getDateDaysAgoMillis(30),
+                                dateTo = null
+                            )
+                            datePickerFromState.selectedDateMillis = getDateDaysAgoMillis(30)
+                            datePickerToState.selectedDateMillis = latestAttemptDate
+                        },
+                        label = {
+                            Text("Last 30 days")
+                        }
+                    )
+                }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val isFilteredDateFrom = selectedFilters.dateFrom != null
+                    val dateFrom = selectedFilters.dateFrom?.toFormattedDate()
+                        ?: earliestAttemptDate?.toFormattedDate()
+                        ?: Clock.System.now().toEpochMilliseconds().toFormattedDate()
+                    DatePickerRow(
+                        label = "From",
+                        isFiltered = isFilteredDateFrom,
+                        displayDate = dateFrom,
+                        onEditClick = { isOpenDatePickerFrom = true },
+                        onClearClick = {
+                            selectedFilters = selectedFilters.copy(dateFrom = null)
+                            datePickerFromState.selectedDateMillis = earliestAttemptDate
+                        }
+                    )
+
+                    val isFilteredDateTo = selectedFilters.dateTo != null
+                    val dateTo = selectedFilters.dateTo?.toFormattedDate()
+                        ?: latestAttemptDate?.toFormattedDate()
+                        ?: Clock.System.now().toEpochMilliseconds().toFormattedDate()
+                    DatePickerRow(
+                        label = "To",
+                        isFiltered = isFilteredDateTo,
+                        displayDate = dateTo,
+                        onEditClick = { isOpenDatePickerTo = true },
+                        onClearClick = {
+                            selectedFilters = selectedFilters.copy(dateTo = null)
+                            datePickerToState.selectedDateMillis = latestAttemptDate
+                        }
+                    )
+                }
+
+                if (isOpenDatePickerFrom) {
+                    ModalDatePicker(
+                        onDateSelected = { dateFrom ->
+                            if (dateFrom != null) {
+                                val currentDateTo = selectedFilters.dateTo
+
+                                if (currentDateTo != null && dateFrom > currentDateTo) {
+                                    selectedFilters = selectedFilters.copy(dateFrom = dateFrom, dateTo = dateFrom)
+                                    datePickerToState.selectedDateMillis = dateFrom
+                                }
+                                else selectedFilters = selectedFilters.copy(dateFrom = dateFrom)
+                            }
+                        },
+                        onDismissRequest = {
+                            isOpenDatePickerFrom = false
+                        },
+                        datePickerState = datePickerFromState
+                    )
+                }
+
+                if (isOpenDatePickerTo) {
+                    ModalDatePicker(
+                        onDateSelected = { dateTo ->
+                            if (dateTo != null) {
+                                val currentDateFrom = selectedFilters.dateFrom
+
+                                if (currentDateFrom != null && currentDateFrom > dateTo) {
+                                    selectedFilters = selectedFilters.copy(dateFrom = dateTo, dateTo = dateTo)
+                                    datePickerFromState.selectedDateMillis = dateTo
+                                }
+                                else selectedFilters = selectedFilters.copy(dateTo = dateTo)
+                            }
+                        },
+                        onDismissRequest = {
+                            isOpenDatePickerTo = false
+                        },
+                        datePickerState = datePickerToState
+                    )
+                }
+
+                HorizontalDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    val startMinutes = totalTimeRangeSliderState.startValue.roundToInt()
+                    val endMinutes =
+                        if (totalTimeRangeSliderState.endValue.roundToInt() == 60) "60+ "
+                        else totalTimeRangeSliderState.endValue.roundToInt()
+                    Text(text = "Total time range", style = MaterialTheme.typography.titleMedium)
+                    Text(text = "${startMinutes}m - ${endMinutes}m")
+                }
+                RangeSlider(
+                    state = totalTimeRangeSliderState,
+                    onValueChange = { range ->
+                        totalTimeRangeSliderState.startValue = range.start
+                        totalTimeRangeSliderState.endValue = range.endInclusive
+                    }
+                )
+
+                HorizontalDivider()
+
+                Text(text = "Attempt topics", style = MaterialTheme.typography.titleMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable(
+                        onClick = {
+                            selectedFilters = when (selectAllTopicsCheckboxState) {
+                                ToggleableState.Off -> selectedFilters.copy(selectedTopicIds = topics.map { it.id }.toSet())
+                                ToggleableState.On -> selectedFilters.copy(selectedTopicIds = emptySet())
+                                ToggleableState.Indeterminate -> selectedFilters.copy(selectedTopicIds = topics.map { it.id }.toSet())
+                            }
+                        }
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start
+                ) {
+                    TriStateCheckbox(
+                        state = selectAllTopicsCheckboxState,
+                        onClick = null
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Select all")
+                }
+
+                Column(
+                    modifier = Modifier
+                        .padding(start = 12.dp)
+                        .heightIn(max = 200.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    topics.forEach { topic ->
+                        val isSelected = selectedFilters.selectedTopicIds.contains(topic.id)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable(
+                                onClick = {
+                                    selectedFilters = if (isSelected) selectedFilters.copy(
+                                        selectedTopicIds = selectedFilters.selectedTopicIds.minus(topic.id)
+                                    )
+                                    else selectedFilters.copy(
+                                        selectedTopicIds = selectedFilters.selectedTopicIds.plus(topic.id)
+                                    )
+                                }
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = null
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = topic.name)
+                        }
+                    }
+                }
+
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
-                    onClick = {}
+                    onClick = {
+                        selectedFilters = AttemptFilters()
+                        scoreRangeSliderState.startValue = 0f
+                        scoreRangeSliderState.endValue = 100f
+
+                        totalTimeRangeSliderState.startValue = 0f
+                        totalTimeRangeSliderState.endValue = 60f
+
+                        datePickerFromState.selectedDateMillis = earliestAttemptDate
+                        datePickerToState.selectedDateMillis = latestAttemptDate
+                    }
                 ) {
                     Text(text = "Clear filters")
                 }
                 Button(
-                    onClick = {}
+                    onClick = {
+                        val minScorePercent =
+                            if (scoreRangeSliderState.startValue > 0f) scoreRangeSliderState.startValue.roundToInt()
+                            else null
+                        val maxScorePercent =
+                            if (scoreRangeSliderState.endValue < 100f) scoreRangeSliderState.endValue.roundToInt()
+                            else null
+
+                        val minTotalTimeMins = totalTimeRangeSliderState.startValue.roundToInt()
+                        val maxTotalTimeMins = totalTimeRangeSliderState.endValue.roundToInt()
+
+                        val minTotalTimeSecs = if (minTotalTimeMins > 0) minTotalTimeMins * 60 else null
+                        val maxTotalTimeSecs = if(maxTotalTimeMins < 60) maxTotalTimeMins * 60 else null
+
+                        selectedFilters = selectedFilters.copy(
+                            minScorePercent = minScorePercent,
+                            maxScorePercent = maxScorePercent,
+                            minTotalTime = minTotalTimeSecs,
+                            maxTotalTime = maxTotalTimeSecs
+                        )
+
+                        onApplyFilters(selectedFilters)
+                        onDismissRequest()
+                    }
                 ) {
                     Text(text = "Apply filters")
                 }
-            }
-
-            HorizontalDivider()
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(text = "Score range", style = MaterialTheme.typography.titleMedium)
-                Text(text = "${rangeSliderState.startValue.roundToInt()}% - ${rangeSliderState.endValue.roundToInt()}%")
-            }
-            RangeSlider(
-                state = rangeSliderState,
-                onValueChange = { range ->
-                    rangeSliderState.startValue = range.start
-                    rangeSliderState.endValue = range.endInclusive
-                }
-            )
-
-            HorizontalDivider()
-
-            Text(text = "Date range", style = MaterialTheme.typography.titleMedium)
-
-            val dateSelection = when {
-                selectedFilters.dateFrom == null && selectedFilters.dateTo == null -> DateSelection.ALL_TIME
-                selectedFilters.dateFrom == getDateDaysAgoMillis(7) && selectedFilters.dateTo == null -> DateSelection.LAST_7_DAYS
-                selectedFilters.dateFrom == getDateDaysAgoMillis(30) && selectedFilters.dateTo == null -> DateSelection.LAST_30_DAYS
-                else -> DateSelection.CUSTOM
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                FilterChip(
-                    selected = dateSelection == DateSelection.ALL_TIME,
-                    onClick = {
-                        selectedFilters = selectedFilters.copy(dateFrom = null, dateTo = null)
-                        datePickerFromState.selectedDateMillis = earliestAttemptDate
-                        datePickerToState.selectedDateMillis = latestAttemptDate
-                    },
-                    label = {
-                        Text("All time")
-                    }
-                )
-                FilterChip(
-                    selected = dateSelection == DateSelection.LAST_7_DAYS,
-                    onClick = {
-                        selectedFilters = selectedFilters.copy(
-                            dateFrom = getDateDaysAgoMillis(7),
-                            dateTo = null
-                        )
-                        datePickerFromState.selectedDateMillis = getDateDaysAgoMillis(7)
-                        datePickerToState.selectedDateMillis = latestAttemptDate
-                    },
-                    label = {
-                        Text("Last 7 days")
-                    }
-                )
-                FilterChip(
-                    selected = dateSelection == DateSelection.LAST_30_DAYS,
-                    onClick = {
-                        selectedFilters = selectedFilters.copy(
-                            dateFrom = getDateDaysAgoMillis(30),
-                            dateTo = null
-                        )
-                        datePickerFromState.selectedDateMillis = getDateDaysAgoMillis(30)
-                        datePickerToState.selectedDateMillis = latestAttemptDate
-                    },
-                    label = {
-                        Text("Last 30 days")
-                    }
-                )
-            }
-
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val isFilteredDateFrom = selectedFilters.dateFrom != null
-                val dateFrom = selectedFilters.dateFrom?.toFormattedDate()
-                    ?: earliestAttemptDate?.toFormattedDate()
-                    ?: Clock.System.now().toEpochMilliseconds().toFormattedDate()
-                DatePickerRow(
-                    label = "Date from",
-                    isFiltered = isFilteredDateFrom,
-                    displayDate = dateFrom,
-                    onEditClick = { isOpenDatePickerFrom = true },
-                    onClearClick = {
-                        selectedFilters = selectedFilters.copy(dateFrom = null)
-                        datePickerFromState.selectedDateMillis = earliestAttemptDate
-                    }
-                )
-
-                val isFilteredDateTo = selectedFilters.dateTo != null
-                val dateTo = selectedFilters.dateTo?.toFormattedDate()
-                    ?: latestAttemptDate?.toFormattedDate()
-                    ?: Clock.System.now().toEpochMilliseconds().toFormattedDate()
-                DatePickerRow(
-                    label = "Date to",
-                    isFiltered = isFilteredDateTo,
-                    displayDate = dateTo,
-                    onEditClick = { isOpenDatePickerTo = true },
-                    onClearClick = {
-                        selectedFilters = selectedFilters.copy(dateTo = null)
-                        datePickerToState.selectedDateMillis = latestAttemptDate
-                    }
-                )
-            }
-
-            if (isOpenDatePickerFrom) {
-                ModalDatePicker(
-                    onDateSelected = { date ->
-                        selectedFilters = selectedFilters.copy(dateFrom = date)
-                    },
-                    onDismissRequest = {
-                        isOpenDatePickerFrom = false
-                    },
-                    datePickerState = datePickerFromState
-                )
-            }
-
-            if (isOpenDatePickerTo) {
-                ModalDatePicker(
-                    onDateSelected = { date ->
-                        selectedFilters = selectedFilters.copy(dateTo = date)
-                    },
-                    onDismissRequest = {
-                        isOpenDatePickerTo = false
-                    },
-                    datePickerState = datePickerToState
-                )
             }
         }
     }
@@ -493,18 +674,21 @@ fun AttemptSortAndFilterRow(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Row(
-                modifier = Modifier.padding(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
                 Icon(imageVector = Icons.Filled.FilterAlt, contentDescription = "Filters")
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "Filters",
                     style = MaterialTheme.typography.titleMedium
                 )
                 if (filters.hasFilters) {
-                    Surface(
-                        shape = CircleShape
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ) {
                         Text(text = "${filters.filtersCount}")
                     }
