@@ -1,24 +1,27 @@
 package com.example.quizapp.ui.screens.topics
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -26,45 +29,56 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Topic
+import com.example.quizapp.data.model.TopicWithQuestionCount
 import com.example.quizapp.ui.components.DeleteDialog
-import com.example.quizapp.viewmodel.QuizViewModel
 
 @Composable
 fun TopicsScreen(
-    viewModel: QuizViewModel,
+    viewModel: TopicsViewModel,
     onNavigateToTopicQuestions: (Int) -> Unit,
     onNavigateToNewTopicDialog: () -> Unit,
-    onNavigateToEditTopicDialog: (Int) -> Unit
+    onNavigateToEditTopicDialog: (Int) -> Unit,
+    bottomBar: @Composable () -> Unit
 ) {
-    val topics = viewModel.topics.collectAsState()
-    var selectedTopicId = rememberSaveable { -1 }
-    var isOpenDeleteTopicDialog by rememberSaveable { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
-        contentWindowInsets = WindowInsets.statusBars,
+        topBar = {
+
+        },
+        bottomBar = {
+            AnimatedContent(
+                targetState = uiState.isEditMode,
+            ) { isEditMode ->
+                if (isEditMode) {
+
+                } else {
+                    bottomBar()
+                }
+            }
+        },
         floatingActionButton = {
-        ExtendedFloatingActionButton(
-            modifier = Modifier,
-            onClick = onNavigateToNewTopicDialog,
-            icon = { Icon(Icons.Filled.Add, "Add topic")},
-            text = { Text("Add topic") }
-        )
-    }) { padding ->
-        if (topics.value.isEmpty()) {
+            ExtendedFloatingActionButton(
+                modifier = Modifier,
+                onClick = onNavigateToNewTopicDialog,
+                icon = { Icon(Icons.Filled.Add, "Add topic")},
+                text = { Text("Add topic") }
+            )
+        }
+    ) { padding ->
+        if (uiState.topics.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -79,64 +93,52 @@ fun TopicsScreen(
         else {
             TopicList(
                 modifier = Modifier.padding(padding),
-                topics = topics.value,
+                topics = uiState.topics,
                 onTopicClick = onNavigateToTopicQuestions,
                 onEditTopicClick = onNavigateToEditTopicDialog,
-                onDeleteTopicClick = {
-                    topicId ->  selectedTopicId = topicId
-                    isOpenDeleteTopicDialog = true
+                onDeleteTopicClick = { topic ->
+                    viewModel.requestSingleDelete(topic)
                 }
             )
         }
 
-        if (isOpenDeleteTopicDialog) {
-            DeleteTopicDialog(
-                topicName = topics.value.find { it.id == selectedTopicId }?.name ?: "",
-                onDismissRequest = { isOpenDeleteTopicDialog = false },
-                onConfirmRequest = {
-                    viewModel.deleteTopic(topics.value.find { it.id == selectedTopicId })
-                    isOpenDeleteTopicDialog = false
-                }
+        uiState.topicToDelete?.let { topic ->
+            DeleteDialog(
+                dialogHeader = {
+                    Text(
+                        fontSize = 24.sp,
+                        text = "Are you sure you want to delete the ${topic.name} topic?",
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                },
+                onDismissRequest = { viewModel.dismissSingleDelete() },
+                onConfirmRequest = { viewModel.confirmSingleDelete() }
             )
         }
     }
 }
 
 @Composable
-fun DeleteTopicDialog(topicName: String, onDismissRequest: () -> Unit, onConfirmRequest: () -> Unit) {
-    DeleteDialog(
-        dialogHeader = {
-            Text(
-                fontSize = 24.sp,
-                text = "Are you sure you want to delete the $topicName topic?",
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-        },
-        onDismissRequest = onDismissRequest,
-        onConfirmRequest = onConfirmRequest
-    )
-}
-
-@Composable
 fun TopicList(
-    topics: List<Topic>,
+    topics: List<TopicWithQuestionCount>,
     modifier: Modifier = Modifier,
     onTopicClick: (Int) -> Unit,
     onEditTopicClick: (Int) -> Unit,
-    onDeleteTopicClick: (Int) -> Unit)
+    onDeleteTopicClick: (Topic) -> Unit)
 {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(12.dp)
     ) {
-        items(topics) { topic ->
+        items(topics, key = { it.topic.id }) { item ->
             TopicCard(
-                topic = topic,
-                onClick = { onTopicClick(topic.id) },
-                onEditClick = { onEditTopicClick(topic.id) },
-                onDeleteClick = { onDeleteTopicClick(topic.id) }
+                topic = item.topic,
+                questionCount = item.questionCount,
+                onClick = { onTopicClick(item.topic.id) },
+                onEditClick = { onEditTopicClick(item.topic.id) },
+                onDeleteClick = { onDeleteTopicClick(item.topic) }
             )
         }
     }
@@ -146,15 +148,13 @@ fun TopicList(
 fun TopicCard(
     modifier: Modifier = Modifier,
     topic: Topic, onClick: () -> Unit,
+    questionCount: Int,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth(),
-        onClick = {
-            onClick()
-        },
+        modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -168,7 +168,9 @@ fun TopicCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    modifier = Modifier.align(Alignment.CenterVertically).weight(1f, fill = false),
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .weight(1f, fill = false),
                     text = topic.name,
                     fontSize = 24.sp,
                 )
@@ -196,11 +198,42 @@ fun TopicCard(
             }
 
             if (!topic.description.isNullOrEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = topic.description,
                     fontSize = 18.sp,
                 )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            modifier = Modifier.size(16.dp),
+                            imageVector = Icons.Filled.QuestionMark,
+                            contentDescription = null
+                        )
+                        Text(
+                            text = if (questionCount == 1) "1 Question" else "$questionCount Questions",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+
+                Icon(imageVector = Icons.Filled.ChevronRight, contentDescription = "View questions")
             }
         }
     }

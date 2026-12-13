@@ -1,4 +1,4 @@
-package com.example.quizapp.database.dao
+package com.example.quizapp.data.database.dao
 
 import androidx.room.Dao
 import androidx.room.Delete
@@ -16,6 +16,9 @@ interface AttemptDao {
     @Query("SELECT COUNT(*) FROM Attempt WHERE topicId = :topicId")
     suspend fun getNumberOfAttempts(topicId: Int): Int
 
+    @Query("SELECT * FROM Attempt WHERE id = :attemptId")
+    fun getAttemptById(attemptId: Int): Flow<Attempt?>
+
     @Insert
     suspend fun insertAttempt(attempt: Attempt)
 
@@ -24,4 +27,7 @@ interface AttemptDao {
 
     @Delete
     suspend fun deleteAttempt(attempt: Attempt)
+
+    @Query("DELETE FROM ATTEMPT WHERE id IN (:attemptIds)")
+    suspend fun deleteAttempts(attemptIds: List<Int>)
 }

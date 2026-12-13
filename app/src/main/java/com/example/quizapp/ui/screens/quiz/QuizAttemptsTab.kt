@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +18,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,13 +51,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberRangeSliderState
@@ -75,7 +74,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.Topic
@@ -193,8 +191,9 @@ fun QuizAttemptsTab(
                 )
             }
 
-            items(attempts) { attempt ->
+            items(attempts, key = { it.id }) { attempt ->
                 AttemptCard(
+                    modifier = Modifier.animateItem(),
                     attempt = attempt,
                     topicName = topics.find { it.id == attempt.topicId }?.name ?: "Unknown topic",
                     onDetailsClick = { onAttemptDetailsClick(attempt.id) }
@@ -217,7 +216,10 @@ fun QuizAttemptsTab(
         AttemptFiltersBottomSheet(
             filters = filters,
             topics = topics,
-            onApplyFilters = { filters -> onAttemptsFilter(filters) },
+            onApplyFilters = {
+                filters -> onAttemptsFilter(filters)
+                isOpenFiltersBottomSheet = false
+            },
             onDismissRequest = { isOpenFiltersBottomSheet = false },
             earliestAttemptDate = earliestAttemptDate,
             latestAttemptDate = latestAttemptDate
@@ -240,7 +242,9 @@ fun DatePickerRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(text = label)
-        OutlinedCard() {
+        OutlinedCard(
+            onClick = onEditClick,
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -349,15 +353,20 @@ fun AttemptFiltersBottomSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismissRequest) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(vertical = 12.dp, horizontal = 20.dp),
         ) {
             Column(
                 modifier = Modifier
-                    .weight(1f, false)
+                    .weight(1f)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -551,7 +560,13 @@ fun AttemptFiltersBottomSheet(
                 ) {
                     TriStateCheckbox(
                         state = selectAllTopicsCheckboxState,
-                        onClick = null
+                        onClick = {
+                            selectedFilters = when (selectAllTopicsCheckboxState) {
+                                ToggleableState.Off -> selectedFilters.copy(selectedTopicIds = topics.map { it.id }.toSet())
+                                ToggleableState.On -> selectedFilters.copy(selectedTopicIds = emptySet())
+                                ToggleableState.Indeterminate -> selectedFilters.copy(selectedTopicIds = topics.map { it.id }.toSet())
+                            }
+                        }
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(text = "Select all")
@@ -560,9 +575,6 @@ fun AttemptFiltersBottomSheet(
                 Column(
                     modifier = Modifier
                         .padding(start = 12.dp)
-                        .heightIn(max = 200.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     topics.forEach { topic ->
                         val isSelected = selectedFilters.selectedTopicIds.contains(topic.id)
@@ -582,17 +594,23 @@ fun AttemptFiltersBottomSheet(
                         ) {
                             Checkbox(
                                 checked = isSelected,
-                                onCheckedChange = null
+                                onCheckedChange = {
+                                    selectedFilters = if (isSelected) selectedFilters.copy(
+                                        selectedTopicIds = selectedFilters.selectedTopicIds.minus(topic.id)
+                                    )
+                                    else selectedFilters.copy(
+                                        selectedTopicIds = selectedFilters.selectedTopicIds.plus(topic.id)
+                                    )
+                                }
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(text = topic.name)
                         }
                     }
                 }
-
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -766,6 +784,7 @@ fun AttemptSortAndFilterRow(
 
 @Composable
 fun AttemptCard(
+    modifier: Modifier = Modifier,
     attempt: Attempt,
     topicName: String,
     onDetailsClick: () -> Unit
@@ -779,7 +798,7 @@ fun AttemptCard(
     }
 
     OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(

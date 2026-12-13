@@ -1,4 +1,4 @@
-package com.example.quizapp.database
+package com.example.quizapp.data.database
 
 import androidx.room.TypeConverter
 import com.example.quizapp.data.model.QuestionAttempt

@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.Question
 import com.example.quizapp.data.model.QuestionAttempt
@@ -67,18 +68,19 @@ enum class DisplayAxis(val text: String) {
 
 @Composable
 fun QuizAttemptsDetailsScreen(
-    attempt: Attempt?,
-    topicName: String?,
+    viewModel: AttemptDetailsViewModel,
     onBackClick: () -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     var displayAxis by rememberSaveable { mutableStateOf(DisplayAxis.VERTICAL) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(),
         topBar = {
             AttemptDetailsTopAppBar(
-                title = { Text(text = "$topicName topic - Attempt ${attempt?.attemptNumber}") },
+                title = { Text(text = "${uiState.topicName ?: "Unknown"} topic - Attempt ${uiState.attempt?.attemptNumber}") },
                 scrollBehavior = scrollBehavior,
                 onBackClick = onBackClick,
                 displayAxis = displayAxis,
@@ -86,6 +88,7 @@ fun QuizAttemptsDetailsScreen(
             )
         }
     ) { padding ->
+        val attempt = uiState.attempt
         if (attempt == null) {
             Box(
                 modifier = Modifier.fillMaxSize(),

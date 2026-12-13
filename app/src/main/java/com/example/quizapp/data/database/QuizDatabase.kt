@@ -1,16 +1,16 @@
-package com.example.quizapp.database
+package com.example.quizapp.data.database
 
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import com.example.quizapp.data.database.dao.AttemptDao
+import com.example.quizapp.data.database.dao.QuestionDao
+import com.example.quizapp.data.database.dao.TopicDao
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.Question
 import com.example.quizapp.data.model.Topic
-import com.example.quizapp.database.dao.AttemptDao
-import com.example.quizapp.database.dao.QuestionDao
-import com.example.quizapp.database.dao.TopicDao
 
 @Database(entities = [Topic::class, Question::class, Attempt::class], version = 1, exportSchema = false)
 @TypeConverters(Converters::class)

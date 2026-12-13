@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,7 +36,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -56,33 +54,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Question
 import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.QuestionType
-import com.example.quizapp.viewmodel.QuizViewModel
 import kotlin.time.Clock
 
 @Composable
 fun QuizPlayScreen(
     topicId: Int,
-    viewModel: QuizViewModel,
+    viewModel: QuizPlayViewModel,
     onBackClick: () -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val questions by viewModel.questions.collectAsState()
-    val topics by viewModel.topics.collectAsState()
-    val topic = topics.find { it.id == topicId }
-    val topicQuestions = questions.filter { it.topicId == topicId }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val start = rememberSaveable { Clock.System.now().toEpochMilliseconds() }
-
+    val quizStartTime = rememberSaveable { Clock.System.now().toEpochMilliseconds() }
     var isOpenQuitQuizDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
-        contentWindowInsets = WindowInsets(),
         topBar = {
             QuizPlayTopAppBar(
-                topicName = topic?.name ?: "",
+                topicName = uiState.topic?.name ?: "",
                 scrollBehavior = scrollBehavior,
                 onBackClick = { isOpenQuitQuizDialog = true }
             )
@@ -90,22 +83,20 @@ fun QuizPlayScreen(
     ) { padding ->
         QuizQuestionList(
             modifier = Modifier.padding(padding),
-            questions = topicQuestions,
+            questions = uiState.topicQuestions,
             onBackClick = onBackClick,
-            onFinishClick = {
-                    questionAttempts, quizEndTime -> viewModel.addAttempt(
-                    topicId = topic?.id ?: -1,
+            onFinishClick = { questionAttempts, quizEndTime ->
+                viewModel.saveAttempt(
                     questionAttempts = questionAttempts,
-                    questions = topicQuestions,
-                    start = start,
-                    end = quizEndTime
+                    startTimeMillis = quizStartTime,
+                    endTimeMillis = quizEndTime
                 )
             }
         )
 
         if (isOpenQuitQuizDialog) {
             QuitQuizDialog(
-                topicName = topic?.name ?: "",
+                topicName = uiState.topic?.name ?: "",
                 onDismissRequest = { isOpenQuitQuizDialog = false },
                 onConfirmRequest = {
                     isOpenQuitQuizDialog = false

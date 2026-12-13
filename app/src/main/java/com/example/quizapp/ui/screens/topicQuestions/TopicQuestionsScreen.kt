@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,7 +59,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -78,7 +76,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Question
 import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.ui.components.DeleteDialog
-import com.example.quizapp.viewmodel.QuizViewModel
 import kotlinx.parcelize.Parcelize
 
 @Parcelize
@@ -101,106 +98,72 @@ enum class QuestionSortOption(val text: String) {
 
 @Composable
 fun TopicQuestionsScreen(
-    topicId: Int,
-    viewModel: QuizViewModel,
+    viewModel: TopicQuestionsViewModel,
     onTopAppBarBackClick: () -> Unit,
     onNavigateToNewQuestionDialog: (topicId: Int) -> Unit,
     onNavigateToEditQuestionDialog: (questionId: Int) -> Unit
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val questions by viewModel.questions.collectAsStateWithLifecycle()
-    val topics by viewModel.topics.collectAsStateWithLifecycle()
-
-    val topic = remember(topics, topicId) { topics.find { it.id == topicId } }
-    val topicQuestions = remember(questions, topicId) { questions.filter { it.topicId == topicId } }
-
-    var selectedQuestionId by rememberSaveable { mutableStateOf<Int?>(null) }
-
-    var isEnabledEditMode by rememberSaveable { mutableStateOf(false) }
-    val selectedQuestionIds = rememberSaveable { mutableStateSetOf<Int>() }
-    var isOpenDeleteQuestionsDialog by rememberSaveable { mutableStateOf(false) }
-
-    var selectedSortOption by rememberSaveable { mutableStateOf<QuestionSortOption?>(null) }
-    var filters by rememberSaveable { mutableStateOf(QuestionFilters()) }
-    val sortedAndFilteredTopicQuestions = remember(topicQuestions,selectedSortOption, filters) {
-        topicQuestions.applyQuestionFilters(filters).let { list ->
-            when (selectedSortOption) {
-                QuestionSortOption.ASC -> list.sortedBy { it.questionText }
-                QuestionSortOption.DESC -> list.sortedByDescending { it.questionText }
-                null -> list
-            }
-        }
-    }
 
     Scaffold(
-        contentWindowInsets = WindowInsets(),
         topBar = {
             TopicQuestionsTopAppBar(
                 title = {
                     Text(
                         text =
-                            if (isEnabledEditMode)
+                            if (uiState.isEditMode)
                                 when {
-                                    selectedQuestionIds.isEmpty() -> "Select questions"
-                                    else -> "Selected questions: ${selectedQuestionIds.count()}"
+                                    uiState.selectedQuestionIds.isEmpty() -> "Select questions"
+                                    else -> "Selected questions: ${uiState.selectedQuestionIds.count()}"
                                 }
-                            else { topic?.name ?: "" }
+                            else { uiState.topic?.name ?: "" }
                     )
                 },
                 scrollBehavior = scrollBehavior,
                 onBackClick = onTopAppBarBackClick,
-                isEnabledEditMode = isEnabledEditMode,
-                onCancelEditClick = {
-                    selectedQuestionIds.clear()
-                    isEnabledEditMode = false
-                },
-                onSortOptionSelected = { sortOption -> selectedSortOption = sortOption }
+                isEnabledEditMode = uiState.isEditMode,
+                onCancelEditClick = { viewModel.exitEditMode() },
+                onSortOptionSelected = { sortOption -> viewModel.selectSortOption(sortOption) }
             )
         },
         bottomBar = {
-            AnimatedContent(
-                targetState = isEnabledEditMode,
-            ) { isEditMode ->
-                when (isEditMode) {
-                    true -> {
-                        TopicQuestionsBottomAppBar(
-                            buttonEnabled = selectedQuestionIds.isNotEmpty(),
-                            onDeleteClick = { isOpenDeleteQuestionsDialog = true }
-                        )
-                    }
-                    false -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(end = 20.dp, bottom = 20.dp),
-                            contentAlignment = Alignment.BottomEnd
-                        ) {
-                            ExtendedFloatingActionButton(
-                                onClick = { onNavigateToNewQuestionDialog(topicId) },
-                                icon = { Icon(Icons.Filled.Add, "Add topic")},
-                                text = { Text("Add question") }
-                            )
-                        }
-                    }
-                }
+            AnimatedVisibility(uiState.isEditMode) {
+                TopicQuestionsBottomAppBar(
+                    buttonEnabled = uiState.selectedQuestionIds.isNotEmpty(),
+                    onDeleteClick = { viewModel.requestBatchDelete() }
+                )
+            }
+        },
+        floatingActionButton = {
+            AnimatedVisibility(!uiState.isEditMode) {
+                ExtendedFloatingActionButton(
+                    onClick = { onNavigateToNewQuestionDialog(viewModel.topicId) },
+                    icon = { Icon(Icons.Filled.Add, "Add question")},
+                    text = { Text("Add question") }
+                )
             }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { padding ->
-        Column(modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (isEnabledEditMode) padding.calculateTopPadding() else 0.dp, start = 16.dp, end = 16.dp)) {
-            if (topicQuestions.isNotEmpty()) {
-                AnimatedVisibility(!isEnabledEditMode) {
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+        ) {
+            if (uiState.questionCount > 0) {
+                AnimatedVisibility(!uiState.isEditMode) {
                     QuestionFilterChips(
                         modifier = Modifier,
-                        onChipToggle = { updatedFilters -> filters = updatedFilters },
-                        questionFilters = filters,
-                        onFiltersClear = { filters = QuestionFilters() }
+                        onChipToggle = { updatedFilters -> viewModel.updateFilters(updatedFilters)},
+                        questionFilters = uiState.filters,
+                        onFiltersClear = { viewModel.clearFilters() }
                     )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
             when {
-                topicQuestions.isEmpty() -> {
+                uiState.questionCount == 0 -> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -214,7 +177,7 @@ fun TopicQuestionsScreen(
                         )
                     }
                 }
-                sortedAndFilteredTopicQuestions.isEmpty() -> {
+                uiState.displayedQuestions.isEmpty() -> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -232,7 +195,7 @@ fun TopicQuestionsScreen(
                             )
                             Text(
                                 modifier = Modifier.clickable(
-                                    onClick = { filters = QuestionFilters() }
+                                    onClick = { viewModel.clearFilters() }
                                 ),
                                 text = "Clear filters",
                                 style = TextStyle(
@@ -248,28 +211,25 @@ fun TopicQuestionsScreen(
                 else -> {
                     QuestionList(
                         modifier = Modifier.fillMaxSize(),
-                        selectedQuestionIds = selectedQuestionIds.toSet(),
-                        questions = sortedAndFilteredTopicQuestions,
+                        selectedQuestionIds = uiState.selectedQuestionIds,
+                        questions = uiState.displayedQuestions,
                         onEditQuestionClick = { questionId -> onNavigateToEditQuestionDialog(questionId) },
                         onDeleteQuestionClick = {
-                                questionId -> selectedQuestionId = questionId
+                                question -> viewModel.requestSingleDelete(question)
                         },
                         onLongQuestionClick = { questionId ->
-                            if (isEnabledEditMode) { selectedQuestionIds.clear() }
-                            else { selectedQuestionIds.add(questionId) }
-                            isEnabledEditMode = !isEnabledEditMode
+                            viewModel.toggleEditMode(questionId)
                         },
-                        isEditMode = isEnabledEditMode,
+                        isEditMode = uiState.isEditMode,
                         onCheckedChanged = { questionId ->
-                            if (questionId in selectedQuestionIds) { selectedQuestionIds.remove(questionId) }
-                            else { selectedQuestionIds.add(questionId) }
+                            viewModel.toggleQuestionSelection(questionId)
                         }
                     )
                 }
             }
         }
 
-        if (selectedQuestionId != null) {
+        if (uiState.questionToDelete != null) {
             DeleteDialog(
                 dialogHeader = {
                     Text(
@@ -279,35 +239,27 @@ fun TopicQuestionsScreen(
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
                 },
-                onDismissRequest = { selectedQuestionId = null},
-                onConfirmRequest = {
-                    viewModel.deleteQuestion(topicQuestions.find { it.id == selectedQuestionId })
-                    selectedQuestionId = null
-                }
+                onDismissRequest = { viewModel.dismissSingleDelete()},
+                onConfirmRequest = { viewModel.confirmSingleDelete() }
             )
         }
 
-        if (isOpenDeleteQuestionsDialog) {
+        if (uiState.isOpenDeleteBatchDialog) {
+            val questionCount = uiState.selectedQuestionIds.count()
             DeleteDialog(
                 dialogHeader = {
                     Text(
-                        text = "Are you sure you want to delete ${selectedQuestionIds.count()} ${if (selectedQuestionIds.count() == 1) "question" else "Questions"}?"
+                        text = "Are you sure you want to delete $questionCount ${if (questionCount == 1) "question" else "Questions"}?"
                     )
                 },
-                onDismissRequest = { isOpenDeleteQuestionsDialog = false },
-                onConfirmRequest = {
-                    viewModel.deleteQuestions(selectedQuestionIds.toList())
-                    selectedQuestionIds.clear()
-                    isOpenDeleteQuestionsDialog = false
-                    isEnabledEditMode = false
-                }
+                onDismissRequest = { viewModel.dismissBatchDelete() },
+                onConfirmRequest = { viewModel.confirmBatchDelete() }
             )
         }
     }
 
-    BackHandler(enabled = isEnabledEditMode) {
-        selectedQuestionIds.clear()
-        isEnabledEditMode = false
+    BackHandler(enabled = uiState.isEditMode) {
+        viewModel.exitEditMode()
     }
 }
 
@@ -368,7 +320,6 @@ fun TopicQuestionsBottomAppBar(
 ) {
     FlexibleBottomAppBar(
         horizontalArrangement = BottomAppBarDefaults.FlexibleFixedHorizontalArrangement,
-        windowInsets = WindowInsets()
     ) {
         TextButton(
             enabled = buttonEnabled,
@@ -448,7 +399,7 @@ fun QuestionList(
     questions: List<Question>,
     selectedQuestionIds: Set<Int>,
     onEditQuestionClick: (Int) -> Unit,
-    onDeleteQuestionClick: (Int) -> Unit,
+    onDeleteQuestionClick: (Question) -> Unit,
     onLongQuestionClick: (Int) -> Unit,
     isEditMode: Boolean,
     onCheckedChanged: (Int) -> Unit
@@ -468,7 +419,7 @@ fun QuestionList(
                 modifier = Modifier.animateItem(),
                 question = question,
                 onEditClick = { onEditQuestionClick(question.id) },
-                onDeleteClick = { onDeleteQuestionClick(question.id) },
+                onDeleteClick = { onDeleteQuestionClick(question) },
                 onLongClick = { onLongQuestionClick(question.id) },
                 isEditMode = isEditMode,
                 isChecked = question.id in selectedQuestionIds,

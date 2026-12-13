@@ -43,7 +43,12 @@ fun Topic.validate(): InvalidTopicError {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TopicDialog(dialogHeader: @Composable () -> Unit, selectedTopic: Topic? = null, onDismissRequest: () -> Unit, onConfirmRequest: (Topic) -> Unit) {
+fun TopicDialog(
+    selectedTopic: Topic?,
+    dialogHeader: @Composable () -> Unit,
+    onDismissRequest: () -> Unit,
+    onConfirmRequest: (Topic) -> Unit
+) {
     val topicNameTextFieldState = rememberTextFieldState(selectedTopic?.name ?: "")
     val topicDescriptionTextFieldState = rememberTextFieldState(selectedTopic?.description ?: "")
 

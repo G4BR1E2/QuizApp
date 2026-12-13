@@ -1,4 +1,4 @@
-package com.example.quizapp.database.dao
+package com.example.quizapp.data.database.dao
 
 import androidx.room.Dao
 import androidx.room.Delete
@@ -15,6 +15,9 @@ interface QuestionDao {
 
     @Query("SELECT * FROM Question WHERE topicId = :topicId")
     fun getQuestionsForTopic(topicId: Int): Flow<List<Question>>
+
+    @Query("SELECT * FROM Question WHERE id = :questionId")
+    fun getQuestionById(questionId: Int): Flow<Question?>
 
     @Query("DELETE FROM Question WHERE id IN (:questionIds)")
     suspend fun deleteQuestions(questionIds: List<Int>)
