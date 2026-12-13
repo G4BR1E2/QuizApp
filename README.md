@@ -3,8 +3,9 @@
 This project is a mobile Android app that allows you to play quizzes with the topics and questions you create yourself. It also allows you to view your past attempts.
 The app also has input validation when entering or editing topics and questions. 
 After validating your input, the app saves the created topics and questions along with your attempts on your device using Room database.
-It was built in Android Studio using Kotlin and Jetpack Compose, the modern and reccommended way by Android.
-The build system that the project is using is gradle.
+It was built in Android Studio using Kotlin and Jetpack Compose, the modern and recommended way by Android.
+For navigation this project uses the Navigation 3 library and Hilt ViewModels for dependency injection.
+The build system that the project is using is Gradle.
 
 How to try it:
 1. Download android studio, open the project, wait for it to build then run it using the emulator
