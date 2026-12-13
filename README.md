@@ -24,8 +24,11 @@ How to use the app:
 <img width="180" height="390" alt="Screenshot_20261115_142750_QuizApp" src="https://github.com/user-attachments/assets/59cd8702-283f-436d-b755-5d6f67f914cb" />
 <img width="180" height="390" alt="Screenshot_20261115_142841_QuizApp" src="https://github.com/user-attachments/assets/fac104e9-df40-4480-b687-b6e39d5b7149" />
 
-5. View your attempts by tapping the Attempts tab in the top navigation bar after finishing a quiz. To see your attempts in more detail, click the details button on the bottom of the corresponding attempt card. There, along with basic information, you will also see the questions, your answer, and the correct answer. You can also choose the layout direction by clicking the icon on the right of the top app bar.
-<img width="180" height="390" alt="Screenshot_20261115_225901_QuizApp" src="https://github.com/user-attachments/assets/672c68cd-b358-4f39-b0f9-573012c678f2" />
+5. View your attempts by tapping the Attempts tab in the top navigation bar after finishing a quiz. To see your attempts in more detail, click the details button on the bottom of the corresponding attempt card. There, along with basic information, you will also see the questions, your answer, and the correct answer. You can also choose the layout direction by clicking the icon on the right of the top app bar. If you are looking for a certain attempt, you can also filter them by clicking the filter button, or sort them by clicking the sort button.
+<img width="180" height="390" alt="Screenshot_20261206_224520_QuizApp" src="https://github.com/user-attachments/assets/1e33ebbd-6db1-4973-a72b-dde0710ab6b2" />
+<img width="180" height="390" alt="Screenshot_20261206_224418_QuizApp" src="https://github.com/user-attachments/assets/0e6010a9-c063-44c3-bcf3-dea923bdbe52" />
+<img width="180" height="390" alt="Screenshot_20261203_103327_QuizApp" src="https://github.com/user-attachments/assets/85532e85-f8a0-490d-b577-7dd0e2203bfc" />
+
 
 - **Language**: [Kotlin](https://kotlinlang.org/) (v2.4+)
 - **UI Framework**: [Jetpack Compose](https://developer.android.com/jetpack/compose) (Material 3)
