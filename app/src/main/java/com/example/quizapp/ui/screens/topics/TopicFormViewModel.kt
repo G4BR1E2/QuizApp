@@ -28,10 +28,10 @@ class TopicFormViewModel @AssistedInject constructor(
 
     val uiState: StateFlow<TopicFormUiState> =
         if (topicId == null) {
-            flowOf(TopicFormUiState(topic = null, isEditMode = false))
+            flowOf(TopicFormUiState(isLoading = false, topic = null, isEditMode = false))
         } else {
-            topicRepository.getTopicById(topicId).map {
-                TopicFormUiState(topic = it, isEditMode = true)
+            topicRepository.getTopicById(topicId).map { topic ->
+                TopicFormUiState(isLoading = topic == null, topic = topic, isEditMode = true)
             }
         }.stateIn(
             scope = viewModelScope,
@@ -57,6 +57,7 @@ class TopicFormViewModel @AssistedInject constructor(
 }
 
 data class TopicFormUiState(
+    val isLoading: Boolean = true,
     val topic: Topic? = null,
     val isEditMode: Boolean = false
 )
@@ -67,6 +68,8 @@ fun TopicForm(
     onDismiss: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (uiState.isLoading) return
 
     TopicDialog(
         dialogHeader = {

@@ -62,7 +62,6 @@ import kotlin.time.Clock
 
 @Composable
 fun QuizPlayScreen(
-    topicId: Int,
     viewModel: QuizPlayViewModel,
     onBackClick: () -> Unit
 ) {
@@ -192,7 +191,7 @@ fun QuizQuestionList(
     onFinishClick: (List<QuestionAttempt>, Long) -> Unit
 ) {
     val fillInQuestionAnswerState = rememberTextFieldState("")
-    val (selectedOption, onOptionSelected) = rememberSaveable { mutableStateOf("") }
+    val [selectedOption, onOptionSelected] = rememberSaveable { mutableStateOf("") }
     val questionAttempts = rememberSaveable { mutableStateListOf<QuestionAttempt>() }
     var questionIndex by rememberSaveable { mutableIntStateOf(0) }
     val numberOfQuestions = questions.count()

@@ -73,6 +73,7 @@ class TopicQuestionsViewModel @AssistedInject constructor(
             sortOption = sortOpt,
             isEditMode = editState.isEditMode,
             selectedQuestionIds = editState.selectedQuestionIds,
+            questionToDelete = editState.questionToDelete,
             isOpenDeleteBatchDialog = editState.isOpenDeleteBatchDialog
         )
     }.stateIn(

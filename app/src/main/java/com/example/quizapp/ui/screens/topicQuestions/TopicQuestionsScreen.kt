@@ -229,6 +229,7 @@ fun TopicQuestionsScreen(
             }
         }
 
+        //FIXXXXXXX NOT OPENING
         if (uiState.questionToDelete != null) {
             DeleteDialog(
                 dialogHeader = {

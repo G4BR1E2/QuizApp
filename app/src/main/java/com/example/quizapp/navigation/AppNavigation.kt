@@ -112,7 +112,6 @@ fun AppNavigation(
                 creationCallback = { factory -> factory.create(route.topicId) }
             )
             QuizPlayScreen(
-                topicId = route.topicId,
                 viewModel = viewModel,
                 onBackClick = { navigator.goBack() }
             )

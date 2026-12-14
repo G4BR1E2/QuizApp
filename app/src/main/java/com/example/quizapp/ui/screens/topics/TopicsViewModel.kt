@@ -73,6 +73,7 @@ class TopicsViewModel @Inject constructor(
         viewModelScope.launch {
             topicRepository.deleteTopic(topic)
         }
+        topicToDelete.value = null
     }
 
     fun requestSingleDelete(topic: Topic) {

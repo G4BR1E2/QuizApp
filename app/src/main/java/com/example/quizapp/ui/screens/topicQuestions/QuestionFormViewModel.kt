@@ -32,6 +32,7 @@ class QuestionFormViewModel @AssistedInject constructor(
         if (questionId == null) {
             flowOf(
                 QuestionFormUiState(
+                    isLoading = false,
                     isEdit = false,
                     topicId = topicId,
                 )
@@ -39,6 +40,7 @@ class QuestionFormViewModel @AssistedInject constructor(
         } else {
             questionRepository.getQuestionById(questionId).map { question ->
                 QuestionFormUiState(
+                    isLoading = question == null,
                     isEdit = true,
                     topicId = question?.topicId,
                     question = question
@@ -71,6 +73,7 @@ class QuestionFormViewModel @AssistedInject constructor(
 }
 
 data class QuestionFormUiState(
+    val isLoading: Boolean = true,
     val isEdit: Boolean = false,
     val topicId: Int? = null,
     val question: Question? = null
@@ -82,6 +85,8 @@ fun QuestionForm(
     onDismiss: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (uiState.isLoading) return
 
     TopicQuestionDialog(
         dialogHeader = {
