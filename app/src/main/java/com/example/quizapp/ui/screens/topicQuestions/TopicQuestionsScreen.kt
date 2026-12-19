@@ -75,7 +75,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Question
 import com.example.quizapp.data.model.QuestionType
-import com.example.quizapp.ui.components.DeleteDialog
+import com.example.quizapp.ui.components.ConfirmDialog
 import kotlinx.parcelize.Parcelize
 
 @Parcelize
@@ -229,9 +229,14 @@ fun TopicQuestionsScreen(
             }
         }
 
-        //FIXXXXXXX NOT OPENING
         if (uiState.questionToDelete != null) {
-            DeleteDialog(
+            ConfirmDialog(
+                dialogIcon = {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Delete question confirm"
+                    )
+                },
                 dialogHeader = {
                     Text(
                         fontSize = 24.sp,
@@ -247,7 +252,13 @@ fun TopicQuestionsScreen(
 
         if (uiState.isOpenDeleteBatchDialog) {
             val questionCount = uiState.selectedQuestionIds.count()
-            DeleteDialog(
+            ConfirmDialog(
+                dialogIcon = {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Delete question batch confirm"
+                    )
+                },
                 dialogHeader = {
                     Text(
                         text = "Are you sure you want to delete $questionCount ${if (questionCount == 1) "question" else "Questions"}?"

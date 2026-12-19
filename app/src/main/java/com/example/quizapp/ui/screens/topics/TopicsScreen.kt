@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Topic
 import com.example.quizapp.data.model.TopicWithQuestionCount
-import com.example.quizapp.ui.components.DeleteDialog
+import com.example.quizapp.ui.components.ConfirmDialog
 
 @Composable
 fun TopicsScreen(
@@ -103,7 +103,13 @@ fun TopicsScreen(
         }
 
         uiState.topicToDelete?.let { topic ->
-            DeleteDialog(
+            ConfirmDialog(
+                dialogIcon = {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Delete topic confirm"
+                    )
+                },
                 dialogHeader = {
                     Text(
                         fontSize = 24.sp,

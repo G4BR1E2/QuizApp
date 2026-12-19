@@ -77,6 +77,9 @@ fun Question.validate(): InvalidQuestionError {
             val answerError = if (correctAnswer.isBlank()) "Please select a question answer" else null
             return InvalidQuestionError(questionTextError = textError, questionOptionsError = optionsError, questionAnswerError = answerError)
         }
+
+        QuestionType.TRUE_FALSE -> TODO()
+        QuestionType.MULTIPLE_SELECTION -> TODO()
     }
 }
 
@@ -92,7 +95,7 @@ fun TopicQuestionDialog(
     val fillInQuestionTextFieldState = rememberTextFieldState(
         if (selectedQuestion?.type == QuestionType.FILL_IN) selectedQuestion.correctAnswer else ""
     )
-    val (selectedType, setSelectedType) = rememberSaveable { mutableStateOf(selectedQuestion?.type ?: QuestionType.FILL_IN) }
+    val [selectedType, setSelectedType] = rememberSaveable { mutableStateOf(selectedQuestion?.type ?: QuestionType.FILL_IN) }
     val options = rememberSaveable { selectedQuestion?.options?.toMutableStateList() ?: mutableStateListOf() }
     var correctAnswerMultipleChoice by rememberSaveable { mutableStateOf(
         if (selectedQuestion?.type == QuestionType.MULTIPLE_CHOICE) selectedQuestion.correctAnswer else ""
@@ -180,6 +183,9 @@ fun TopicQuestionDialog(
                                 onAnswerMarked = { answer -> correctAnswerMultipleChoice = answer }
                             )
                         }
+
+                        QuestionType.TRUE_FALSE -> TODO()
+                        QuestionType.MULTIPLE_SELECTION -> TODO()
                     }
                 }
 

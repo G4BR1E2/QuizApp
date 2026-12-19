@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,15 +20,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeleteDialog(
+fun ConfirmDialog(
+    modifier: Modifier = Modifier,
+    dialogIcon: @Composable () -> Unit,
     dialogHeader: @Composable () -> Unit,
     onDismissRequest: () -> Unit,
-    onConfirmRequest: () -> Unit
+    onConfirmRequest: () -> Unit,
+    dialogProperties: DialogProperties = DialogProperties(dismissOnBackPress = true)
 ) {
-    BasicAlertDialog(onDismissRequest = onDismissRequest) {
+    BasicAlertDialog(
+        modifier = modifier,
+        onDismissRequest = onDismissRequest,
+        properties = dialogProperties
+    ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface
@@ -40,10 +46,8 @@ fun DeleteDialog(
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    Icons.Filled.Delete,
-                    contentDescription = "DeleteQuestionWarning"
-                )
+
+                dialogIcon()
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -57,7 +61,7 @@ fun DeleteDialog(
                         Text("Cancel")
                     }
 
-                    TextButton(onClick = onConfirmRequest ) {
+                    TextButton(onClick = onConfirmRequest) {
                         Text("Confirm")
                     }
                 }

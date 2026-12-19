@@ -2,26 +2,27 @@ package com.example.quizapp.ui.screens.quiz
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,19 +30,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -52,13 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Question
-import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.QuestionType
-import kotlin.time.Clock
+import com.example.quizapp.ui.components.ConfirmDialog
 
 @Composable
 fun QuizPlayScreen(
@@ -68,46 +59,88 @@ fun QuizPlayScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val quizStartTime = rememberSaveable { Clock.System.now().toEpochMilliseconds() }
-    var isOpenQuitQuizDialog by rememberSaveable { mutableStateOf(false) }
-
     Scaffold(
         topBar = {
             QuizPlayTopAppBar(
                 topicName = uiState.topic?.name ?: "",
                 scrollBehavior = scrollBehavior,
-                onBackClick = { isOpenQuitQuizDialog = true }
+                onBackClick = { viewModel.onOpenQuitQuizDialog() }
             )
         }
     ) { padding ->
-        QuizQuestionList(
-            modifier = Modifier.padding(padding),
-            questions = uiState.topicQuestions,
-            onBackClick = onBackClick,
-            onFinishClick = { questionAttempts, quizEndTime ->
-                viewModel.saveAttempt(
-                    questionAttempts = questionAttempts,
-                    startTimeMillis = quizStartTime,
-                    endTimeMillis = quizEndTime
-                )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentAlignment = Alignment.Center
+        ) {
+            when {
+                uiState.isQuizFinished -> {
+                    QuizFinishContent(
+                        correctAnswersCount = uiState.correctCount,
+                        totalQuestions = uiState.topicQuestions.count(),
+                        onBackClick = onBackClick
+                    )
+                }
+                else -> {
+                    QuizQuestionList(
+                        modifier = Modifier.padding(10.dp).fillMaxWidth(),
+                        uiState = uiState,
+                        onOptionSelected = { option -> viewModel.onOptionSelected(option) },
+                        onNextClick = { userAnswer ->
+                            viewModel.onNextOrFinishClick(userAnswer)
+                        }
+                    )
+                }
             }
-        )
+        }
 
-        if (isOpenQuitQuizDialog) {
+        if (uiState.isOpenQuizQuizDialog) {
             QuitQuizDialog(
                 topicName = uiState.topic?.name ?: "",
-                onDismissRequest = { isOpenQuitQuizDialog = false },
+                onDismissRequest = { viewModel.onDismissQuitQuizDialog() },
                 onConfirmRequest = {
-                    isOpenQuitQuizDialog = false
+                    viewModel.onDismissQuitQuizDialog()
                     onBackClick()
                 }
+            )
+        }
+
+        if (uiState.isOpenFinishQuizDialog) {
+            FinishQuizDialog(
+                onDismissRequest = { viewModel.onDismissFinishQuizDialog() },
+                onConfirmRequest = { viewModel.onConfirmFinishQuiz() }
             )
         }
     }
 
     BackHandler() {
-        isOpenQuitQuizDialog = true
+        viewModel.onOpenQuitQuizDialog()
     }
+}
+
+@Composable
+fun FinishQuizDialog(
+    onDismissRequest: () -> Unit,
+    onConfirmRequest: () -> Unit
+) {
+    ConfirmDialog(
+        dialogIcon = {
+            Icon(
+                Icons.Filled.QuestionMark,
+                contentDescription = "Finish quiz confirm"
+            )
+        },
+        dialogHeader = {
+            Text(
+                fontSize = 24.sp,
+                text = "Are you sure you want to finish?",
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        onDismissRequest = onDismissRequest,
+        onConfirmRequest = onConfirmRequest,
+    )
 }
 
 @Composable
@@ -116,48 +149,25 @@ fun QuitQuizDialog(
     onDismissRequest: () -> Unit,
     onConfirmRequest: () -> Unit
 ) {
-    Dialog(
+    ConfirmDialog(
+        dialogIcon = {
+            Icon(
+                Icons.Filled.Warning,
+                contentDescription = "Quit quiz confirm"
+            )
+        },
+        dialogHeader = {
+            Text(
+                fontSize = 24.sp,
+                text = "Are you sure you want to quit playing the $topicName quiz?",
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(dismissOnBackPress = true)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp)
-            ) {
-                Icon(
-                    Icons.Filled.Warning,
-                    contentDescription = "QuitQuizWarning"
-                )
-                Text(
-                    fontSize = 24.sp,
-                    text = "Are you sure you want to quit playing the $topicName quiz?",
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDismissRequest) {
-                        Text("Cancel")
-                    }
-
-                    TextButton(onClick = onConfirmRequest ) {
-                        Text("Confirm")
-                    }
-                }
-            }
-        }
-    }
+        onConfirmRequest = onConfirmRequest,
+    )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizPlayTopAppBar(
     topicName: String,
@@ -184,105 +194,97 @@ fun QuizPlayTopAppBar(
 }
 
 @Composable
-fun QuizQuestionList(
-    questions: List<Question>,
+fun QuizFinishContent(
     modifier: Modifier = Modifier,
-    onBackClick: () -> Unit,
-    onFinishClick: (List<QuestionAttempt>, Long) -> Unit
+    correctAnswersCount: Int,
+    totalQuestions: Int,
+    onBackClick: () -> Unit
 ) {
-    val fillInQuestionAnswerState = rememberTextFieldState("")
-    val [selectedOption, onOptionSelected] = rememberSaveable { mutableStateOf("") }
-    val questionAttempts = rememberSaveable { mutableStateListOf<QuestionAttempt>() }
-    var questionIndex by rememberSaveable { mutableIntStateOf(0) }
-    val numberOfQuestions = questions.count()
-
-    val correctAnswers = rememberSaveable(questionIndex) {
-        questionAttempts.count { questionAttempt ->
-            questionAttempt.isCorrect
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = buildAnnotatedString {
+                append("You have ")
+                withStyle(style = SpanStyle(fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic)) {
+                    append("$correctAnswersCount")
+                }
+                append(" out of ")
+                withStyle(style = SpanStyle(fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic)) {
+                    append("$totalQuestions")
+                }
+                append(" correct answers")
+            },
+            fontSize = 20.sp
+        )
+        OutlinedButton(
+            modifier = Modifier.align(Alignment.Start),
+            onClick = onBackClick
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back to quizzes"
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "Back to quizzes",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
+}
 
-    Column(modifier = modifier.padding(10.dp).fillMaxWidth()) {
-        if (questionIndex <= numberOfQuestions - 1) {
-            QuizQuestionCard(
-                question = questions[questionIndex],
-                fillInQuestionTextFieldState = fillInQuestionAnswerState,
-                multipleChoiceQuestionSelectedOption = selectedOption,
-                multipleChoiceQuestionOnOptionSelected = onOptionSelected
-            )
+@Composable
+fun QuizQuestionList(
+    modifier: Modifier = Modifier,
+    uiState: QuizPlayUiState,
+    onOptionSelected: (String) -> Unit,
+    onNextClick: (String) -> Unit
+) {
+    val currentQuestion = uiState.currentQuestion ?: return
+    val fillInQuestionTextFieldState = rememberTextFieldState("")
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            OutlinedButton(
-                modifier = Modifier.align(Alignment.End),
-                onClick = {
-                    when (questions[questionIndex].type) {
-                        QuestionType.FILL_IN -> questionAttempts.add(
-                            QuestionAttempt(
-                                questions[questionIndex],
-                                userAnswer = fillInQuestionAnswerState.text.toString().trim()
-                            )
-                        )
-                        QuestionType.MULTIPLE_CHOICE -> questionAttempts.add(
-                            QuestionAttempt(
-                                question = questions[questionIndex],
-                                userAnswer = selectedOption.trim()
-                            )
-                        )
-                    }
-
-                    fillInQuestionAnswerState.setTextAndPlaceCursorAtEnd("")
-                    onOptionSelected("")
-                    ++questionIndex
-
-                    if (numberOfQuestions == questionIndex) {
-                        onFinishClick(questionAttempts, Clock.System.now().toEpochMilliseconds())
-                    }
-                }
-            ) {
-                Text(
-                    text = if (numberOfQuestions - 1 == questionIndex) "Finish" else "Next question",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Icon(
-                    imageVector =
-                        if (numberOfQuestions - 1 == questionIndex) Icons.Filled.Check
-                        else Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Next question"
-                )
-            }
+    val onNextBtnClick = {
+        val userAnswer = when (currentQuestion.type) {
+            QuestionType.FILL_IN -> fillInQuestionTextFieldState.text.toString()
+            QuestionType.MULTIPLE_CHOICE -> uiState.selectedOption
+            QuestionType.TRUE_FALSE -> TODO()
+            QuestionType.MULTIPLE_SELECTION -> TODO()
         }
-        else {
+        onNextClick(userAnswer)
+        fillInQuestionTextFieldState.clearText()
+    }
+
+    Column(modifier = modifier) {
+        QuizQuestionCard(
+            question = currentQuestion,
+            fillInQuestionTextFieldState = fillInQuestionTextFieldState,
+            selectedOption = uiState.selectedOption,
+            onOptionSelected = onOptionSelected,
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        OutlinedButton(
+            modifier = Modifier.align(Alignment.End),
+            onClick = onNextBtnClick
+        ) {
             Text(
-                text = buildAnnotatedString {
-                    append("You have ")
-                    withStyle(style = SpanStyle(fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic)) {
-                        append("$correctAnswers")
-                    }
-                    append(" out of ")
-                    withStyle(style = SpanStyle(fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic)) {
-                        append("$numberOfQuestions")
-                    }
-                    append(" correct answers")
-                },
-                fontSize = 20.sp
+                text = if (uiState.isLastQuestion) "Finish" else "Next question",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
             )
-            OutlinedButton(
-                modifier = Modifier.align(Alignment.Start),
-                onClick = onBackClick
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back to quizzes"
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Back to quizzes",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            Icon(
+                imageVector =
+                    if (uiState.isLastQuestion) Icons.Filled.Check
+                    else Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = "Next question"
+            )
         }
     }
 }
@@ -291,8 +293,8 @@ fun QuizQuestionList(
 fun QuizQuestionCard(
     question: Question,
     fillInQuestionTextFieldState: TextFieldState,
-    multipleChoiceQuestionSelectedOption: String,
-    multipleChoiceQuestionOnOptionSelected: (String) -> Unit
+    selectedOption: String,
+    onOptionSelected: (String) -> Unit,
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth()
@@ -309,12 +311,19 @@ fun QuizQuestionCard(
             )
             Spacer(modifier = Modifier.height(12.dp))
             when (question.type) {
-                QuestionType.FILL_IN -> FillInQuestionAnswerForm(textFieldState = fillInQuestionTextFieldState)
-                QuestionType.MULTIPLE_CHOICE -> MultipleChoiceQuestionAnswerForm(
-                    options = question.options,
-                    selectedOption = multipleChoiceQuestionSelectedOption,
-                    onOptionSelected = multipleChoiceQuestionOnOptionSelected
-                )
+                QuestionType.FILL_IN ->
+                    FillInQuestionAnswerForm(
+                        textFieldState = fillInQuestionTextFieldState
+                    )
+                QuestionType.MULTIPLE_CHOICE ->
+                    MultipleChoiceQuestionAnswerForm(
+                        options = question.options,
+                        selectedOption = selectedOption,
+                        onOptionSelected = onOptionSelected
+                    )
+
+                QuestionType.TRUE_FALSE -> TODO()
+                QuestionType.MULTIPLE_SELECTION -> TODO()
             }
         }
     }
