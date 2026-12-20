@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Question
+import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionType
+import com.example.quizapp.data.model.TRUE_FALSE_OPTIONS
 import com.example.quizapp.ui.components.ConfirmDialog
 
 @Composable
@@ -84,9 +88,12 @@ fun QuizPlayScreen(
                 }
                 else -> {
                     QuizQuestionList(
-                        modifier = Modifier.padding(10.dp).fillMaxWidth(),
+                        modifier = Modifier
+                            .padding(10.dp)
+                            .fillMaxWidth(),
                         uiState = uiState,
                         onOptionSelected = { option -> viewModel.onOptionSelected(option) },
+                        onOptionToggled = { option -> viewModel.onMultipleOptionToggled(option) },
                         onNextClick = { userAnswer ->
                             viewModel.onNextOrFinishClick(userAnswer)
                         }
@@ -244,17 +251,18 @@ fun QuizQuestionList(
     modifier: Modifier = Modifier,
     uiState: QuizPlayUiState,
     onOptionSelected: (String) -> Unit,
-    onNextClick: (String) -> Unit
+    onOptionToggled: (String) -> Unit,
+    onNextClick: (QuestionAnswer) -> Unit
 ) {
     val currentQuestion = uiState.currentQuestion ?: return
     val fillInQuestionTextFieldState = rememberTextFieldState("")
 
     val onNextBtnClick = {
         val userAnswer = when (currentQuestion.type) {
-            QuestionType.FILL_IN -> fillInQuestionTextFieldState.text.toString()
-            QuestionType.MULTIPLE_CHOICE -> uiState.selectedOption
-            QuestionType.TRUE_FALSE -> TODO()
-            QuestionType.MULTIPLE_SELECTION -> TODO()
+            QuestionType.FILL_IN -> QuestionAnswer.Single(fillInQuestionTextFieldState.text.toString())
+            QuestionType.MULTIPLE_CHOICE -> QuestionAnswer.Single(uiState.selectedOption)
+            QuestionType.TRUE_FALSE -> QuestionAnswer.Single(uiState.selectedOption)
+            QuestionType.MULTIPLE_SELECTION -> QuestionAnswer.Multiple(uiState.selectedMultipleOptions)
         }
         onNextClick(userAnswer)
         fillInQuestionTextFieldState.clearText()
@@ -265,7 +273,9 @@ fun QuizQuestionList(
             question = currentQuestion,
             fillInQuestionTextFieldState = fillInQuestionTextFieldState,
             selectedOption = uiState.selectedOption,
-            onOptionSelected = onOptionSelected,
+            onOptionSelected = { option -> onOptionSelected(option) },
+            selectedOptions = uiState.selectedMultipleOptions,
+            onOptionToggled = { option -> onOptionToggled(option) },
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -295,6 +305,8 @@ fun QuizQuestionCard(
     fillInQuestionTextFieldState: TextFieldState,
     selectedOption: String,
     onOptionSelected: (String) -> Unit,
+    selectedOptions: Set<String>,
+    onOptionToggled: (String) -> Unit
 ) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth()
@@ -317,13 +329,58 @@ fun QuizQuestionCard(
                     )
                 QuestionType.MULTIPLE_CHOICE ->
                     MultipleChoiceQuestionAnswerForm(
-                        options = question.options,
+                        options = question.options.orEmpty(),
                         selectedOption = selectedOption,
-                        onOptionSelected = onOptionSelected
+                        onOptionSelected = { option -> onOptionSelected(option) }
                     )
+                QuestionType.TRUE_FALSE -> {
+                    MultipleChoiceQuestionAnswerForm(
+                        options = TRUE_FALSE_OPTIONS,
+                        selectedOption = selectedOption,
+                        onOptionSelected = { option -> onOptionSelected(option) }
+                    )
+                }
+                QuestionType.MULTIPLE_SELECTION -> {
+                    MultipleSelectionAnswerForm(
+                        options = question.options.orEmpty(),
+                        selectedOptions = selectedOptions,
+                        onOptionToggled = { option -> onOptionToggled(option) }
+                    )
+                }
+            }
+        }
+    }
+}
 
-                QuestionType.TRUE_FALSE -> TODO()
-                QuestionType.MULTIPLE_SELECTION -> TODO()
+@Composable
+fun MultipleSelectionAnswerForm(
+    options: List<String>,
+    selectedOptions: Set<String>,
+    onOptionToggled: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        options.forEach { option ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = (option in selectedOptions),
+                        onValueChange = { onOptionToggled(option) },
+                        role = Role.Checkbox
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = (option in selectedOptions),
+                    onCheckedChange = null
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = option
+                )
             }
         }
     }
@@ -341,7 +398,7 @@ fun FillInQuestionAnswerForm(
 
 @Composable
 fun MultipleChoiceQuestionAnswerForm(
-    options: List<String>?,
+    options: List<String>,
     selectedOption: String,
     onOptionSelected: (String) -> Unit
 ) {
@@ -349,7 +406,7 @@ fun MultipleChoiceQuestionAnswerForm(
         modifier = Modifier.selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        options!!.forEach { option ->
+        options.forEach { option ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

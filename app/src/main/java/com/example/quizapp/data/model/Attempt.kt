@@ -8,9 +8,21 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class QuestionAttempt(
     val question: Question,
-    val userAnswer: String
+    val userAnswer: QuestionAnswer
 ) {
-    val isCorrect: Boolean get() = question.correctAnswer.trim().equals(userAnswer.trim(), true)
+    val isCorrect: Boolean get() =
+        when (val correctAnswer = question.correctAnswer) {
+            is QuestionAnswer.Single -> {
+                val userAnswer = (userAnswer as? QuestionAnswer.Single)?.answer ?: return false
+                correctAnswer.answer.trim().equals(userAnswer.trim(), true)
+            }
+            is QuestionAnswer.Multiple -> {
+                val userAnswers = (userAnswer as? QuestionAnswer.Multiple)?.answers ?: return false
+                val formattedCorrectAnswers = correctAnswer.answers.map { it.trim().lowercase() }.toSet()
+                val formattedUserAnswers = userAnswers.map { it.trim().lowercase() }.toSet()
+                formattedUserAnswers == formattedCorrectAnswers
+            }
+        }
 }
 
 @Entity(

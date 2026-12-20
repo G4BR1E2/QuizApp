@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.Question
+import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionAttempt
-import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.data.model.Topic
 import com.example.quizapp.data.repository.AttemptRepository
 import com.example.quizapp.data.repository.QuestionRepository
@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -33,17 +34,18 @@ class QuizPlayViewModel @AssistedInject constructor(
     private val quizStartTimeMillis: Long = Clock.System.now().toEpochMilliseconds()
     private val isOpenQuitQuizDialog = MutableStateFlow(false)
     private val isOpenFinishQuizDialog = MutableStateFlow(false)
-    private val fillInQuestionAttempt = MutableStateFlow("")
     private val selectedMultipleChoiceOption = MutableStateFlow("")
     private val questionAttempts = MutableStateFlow<List<QuestionAttempt>>(emptyList())
     private val currentQuestionIndex = MutableStateFlow(0)
     private val isQuizFinished = MutableStateFlow(false)
+    private val selectedMultipleSelectionOptions = MutableStateFlow<Set<String>>(emptySet())
 
     private data class QuizPlayState(
         val selectedMultipleChoiceOption: String = "",
         val questionAttempts: List<QuestionAttempt> = emptyList(),
         val currentQuestionIndex: Int = 0,
-        val isQuizFinished: Boolean = false
+        val isQuizFinished: Boolean = false,
+        val selectedMultipleSelectionOptions: Set<String> = emptySet()
     )
 
     private data class QuizPlayDialogState(
@@ -58,13 +60,15 @@ class QuizPlayViewModel @AssistedInject constructor(
             selectedMultipleChoiceOption,
             questionAttempts,
             currentQuestionIndex,
-            isQuizFinished
-        ) { mltChoice, attempts, index, isFinished ->
+            isQuizFinished,
+            selectedMultipleSelectionOptions
+        ) { mltChoice, attempts, index, isFinished, selectedMltOptions ->
             QuizPlayState(
                 mltChoice,
                 attempts,
                 index,
-                isFinished
+                isFinished,
+                selectedMltOptions
             )
         },
         combine(
@@ -81,7 +85,8 @@ class QuizPlayViewModel @AssistedInject constructor(
             isOpenQuizQuizDialog = dialogState.isOpenQuitQuizDialog,
             isOpenFinishQuizDialog = dialogState.isOpenFinishQuizDialog,
             isQuizFinished = playState.isQuizFinished,
-            isLoading = topic == null
+            isLoading = topic == null,
+            selectedMultipleOptions = playState.selectedMultipleSelectionOptions
         )
     }.stateIn(
         scope = viewModelScope,
@@ -93,18 +98,29 @@ class QuizPlayViewModel @AssistedInject constructor(
         selectedMultipleChoiceOption.value = option
     }
 
-    fun onNextOrFinishClick(userAnswer: String) {
+    fun onMultipleOptionToggled(option: String) {
+        selectedMultipleSelectionOptions.update { options ->
+            if (option in options) {
+                options.minus(option)
+            } else {
+                options.plus(option)
+            }
+        }
+    }
+
+    fun onNextOrFinishClick(userAnswer: QuestionAnswer) {
         val state = uiState.value
         val currentQuestion = state.currentQuestion ?: return
 
         questionAttempts.value = questionAttempts.value.plus(
             QuestionAttempt(
                 question = currentQuestion,
-                userAnswer = userAnswer.trim()
+                userAnswer = userAnswer
             )
         )
 
         selectedMultipleChoiceOption.value = ""
+        selectedMultipleSelectionOptions.value = emptySet()
 
         if (state.isLastQuestion) {
             isOpenFinishQuizDialog.value = true
@@ -164,7 +180,8 @@ data class QuizPlayUiState(
     val isOpenQuizQuizDialog: Boolean = false,
     val isOpenFinishQuizDialog: Boolean = false,
     val isQuizFinished: Boolean = false,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val selectedMultipleOptions: Set<String> = emptySet()
 ) {
     val currentQuestion: Question? get() = topicQuestions.getOrNull(currentQuestionIndex)
     val isLastQuestion: Boolean get() = topicQuestions.lastIndex == currentQuestionIndex

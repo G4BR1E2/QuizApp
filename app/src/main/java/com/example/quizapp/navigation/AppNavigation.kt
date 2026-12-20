@@ -20,8 +20,8 @@ import com.example.quizapp.ui.screens.quiz.QuizAttemptsDetailsScreen
 import com.example.quizapp.ui.screens.quiz.QuizOverviewViewModel
 import com.example.quizapp.ui.screens.quiz.QuizPlayScreen
 import com.example.quizapp.ui.screens.quiz.QuizPlayViewModel
-import com.example.quizapp.ui.screens.topicQuestions.QuestionForm
 import com.example.quizapp.ui.screens.topicQuestions.QuestionFormViewModel
+import com.example.quizapp.ui.screens.topicQuestions.TopicQuestionForm
 import com.example.quizapp.ui.screens.topicQuestions.TopicQuestionsScreen
 import com.example.quizapp.ui.screens.topicQuestions.TopicQuestionsViewModel
 import com.example.quizapp.ui.screens.topics.TopicForm
@@ -151,21 +151,17 @@ fun AppNavigation(
             )
         }
 
-        entry<NewQuestionRoute>(
-            metadata = DialogSceneStrategy.dialog()
-        ) { route ->
+        entry<NewQuestionRoute> { route ->
             val viewModel = hiltViewModel<QuestionFormViewModel, QuestionFormViewModel.Factory>(
                 creationCallback = { factory -> factory.create(route.topicId, questionId = null) }
             )
-            QuestionForm(
+            TopicQuestionForm(
                 viewModel = viewModel,
                 onDismiss = { navigator.goBack() }
             )
         }
 
-        entry<EditQuestionRoute>(
-            metadata = DialogSceneStrategy.dialog()
-        ) { route ->
+        entry<EditQuestionRoute> { route ->
             val viewModel = hiltViewModel<QuestionFormViewModel, QuestionFormViewModel.Factory>(
                 creationCallback = { factory -> factory.create(
                         topicId = null,
@@ -173,7 +169,7 @@ fun AppNavigation(
                     )
                 }
             )
-            QuestionForm(
+            TopicQuestionForm(
                 viewModel = viewModel,
                 onDismiss = { navigator.goBack() }
             )

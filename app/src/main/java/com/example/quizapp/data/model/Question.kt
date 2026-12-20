@@ -21,7 +21,8 @@ data class Question(
     val questionText: String,
     val type: QuestionType,
     val options: List<String>? = null,
-    val correctAnswer: String
+    val correctAnswer: QuestionAnswer
 )
 
+val TRUE_FALSE_OPTIONS = listOf("True", "False")
 

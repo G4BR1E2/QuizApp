@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -56,9 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Attempt
-import com.example.quizapp.data.model.Question
+import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.QuestionType
+import com.example.quizapp.ui.screens.topicQuestions.MultipleSelectionQuestion
 
 
 enum class DisplayAxis(val text: String) {
@@ -205,11 +207,16 @@ fun QuestionDetailsList(
         DisplayAxis.HORIZONTAL -> {
             Box(modifier = modifier.fillMaxSize()) {
                 AttemptDetailsCard(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp).align(Alignment.TopCenter),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                        .align(Alignment.TopCenter),
                     attempt = attempt
                 )
                 HorizontalPager(
-                    modifier = modifier.fillMaxSize().align(Alignment.Center),
+                    modifier = modifier
+                        .fillMaxSize()
+                        .align(Alignment.Center),
                     state = pagerState,
                     verticalAlignment = Alignment.CenterVertically,
                     pageSpacing = 16.dp,
@@ -241,8 +248,50 @@ fun QuestionDetailsList(
 }
 
 @Composable
+fun MultipleSelectionQuestionAttempt(
+    questionAttempt: QuestionAttempt,
+    isCorrectIcon: @Composable () -> Unit
+) {
+    Column() {
+        Text(text = "Your answer:")
+        Column(
+            modifier = Modifier.padding(start = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            questionAttempt.question.options?.forEach { option ->
+                val userAnswers = (questionAttempt.userAnswer as? QuestionAnswer.Multiple)?.answers?.map {
+                    it.trim().lowercase()
+                }?.toSet().orEmpty()
+                val isUserAttempt = option.trim().lowercase() in userAnswers
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = isUserAttempt,
+                        onCheckedChange = null,
+                        enabled = false
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = option
+                    )
+                    if (isUserAttempt) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        isCorrectIcon()
+                    }
+                }
+            }
+        }
+        Text(text = "Correct answer: ${questionAttempt.question.correctAnswer.formatted()}")
+    }
+}
+
+@Composable
 fun FillInQuestionAttempt(
-    attempt: String, question: Question,
+    attempt: String,
+    correctAnswer: String,
     isCorrectIcon: @Composable () -> Unit
 ) {
     Column() {
@@ -254,7 +303,7 @@ fun FillInQuestionAttempt(
             Spacer(modifier = Modifier.width(12.dp))
             isCorrectIcon()
         }
-        Text(text = "Correct answer: ${question.correctAnswer}")
+        Text(text = "Correct answer: $correctAnswer")
     }
 }
 
@@ -270,7 +319,11 @@ fun MultipleChoiceQuestionAttempt(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             questionAttempt.question.options?.forEach { option ->
-                val isUserAttempt = option.trim().equals(questionAttempt.userAnswer.trim(), true)
+                val isUserAttempt = option.trim().equals(
+                    (questionAttempt.userAnswer as QuestionAnswer.Single).answer,
+                    true
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -291,12 +344,15 @@ fun MultipleChoiceQuestionAttempt(
                 }
             }
         }
-        Text(text = "Correct answer: ${questionAttempt.question.correctAnswer}")
+        Text(text = "Correct answer: ${questionAttempt.question.correctAnswer.formatted()}")
     }
 }
 
 @Composable
-fun QuestionDetailsCard(modifier: Modifier = Modifier, questionAttempt: QuestionAttempt) {
+fun QuestionDetailsCard(
+    modifier: Modifier = Modifier,
+    questionAttempt: QuestionAttempt
+) {
     val isCorrect = questionAttempt.isCorrect
     val scoreColor = when {
         isCorrect -> Color(0xff62a865)
@@ -338,13 +394,25 @@ fun QuestionDetailsCard(modifier: Modifier = Modifier, questionAttempt: Question
             when (questionAttempt.question.type) {
                 QuestionType.FILL_IN -> {
                     FillInQuestionAttempt(
-                        attempt = questionAttempt.userAnswer,
-                        question = questionAttempt.question,
+                        attempt = questionAttempt.userAnswer.formatted(),
+                        correctAnswer = questionAttempt.question.correctAnswer.formatted(),
                         isCorrectIcon = isCorrectIcon
                     )
                 }
                 QuestionType.MULTIPLE_CHOICE -> {
                     MultipleChoiceQuestionAttempt(
+                        questionAttempt = questionAttempt,
+                        isCorrectIcon = isCorrectIcon
+                    )
+                }
+                QuestionType.TRUE_FALSE -> {
+                    MultipleChoiceQuestionAttempt(
+                        questionAttempt = questionAttempt,
+                        isCorrectIcon = isCorrectIcon
+                    )
+                }
+                QuestionType.MULTIPLE_SELECTION -> {
+                    MultipleSelectionQuestionAttempt(
                         questionAttempt = questionAttempt,
                         isCorrectIcon = isCorrectIcon
                     )

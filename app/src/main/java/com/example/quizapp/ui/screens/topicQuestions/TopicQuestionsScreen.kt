@@ -32,10 +32,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -74,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Question
+import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.ui.components.ConfirmDialog
 import kotlinx.parcelize.Parcelize
@@ -528,11 +532,14 @@ fun QuestionCard(
                 )
 
                 AnimatedVisibility(
+                    modifier = Modifier.fillMaxWidth(),
                     visible = expanded && !isEditMode,
                     enter = expandVertically(expandFrom = Alignment.Top),
                     exit = shrinkVertically(shrinkTowards = Alignment.Top)
                 ) {
-                    Column() {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         if (!question.options.isNullOrEmpty()) {
                             Row(modifier = Modifier) {
                                 Text(
@@ -543,10 +550,25 @@ fun QuestionCard(
                             }
                             Column(modifier = Modifier.padding(start = 20.dp)) {
                                 question.options.forEach { choice ->
+                                    val icon = if (question.type == QuestionType.MULTIPLE_CHOICE || question.type == QuestionType.TRUE_FALSE) {
+                                        if (choice == (question.correctAnswer as? QuestionAnswer.Single)?.answer) {
+                                            Icons.Filled.RadioButtonChecked
+                                        } else {
+                                            Icons.Filled.RadioButtonUnchecked
+                                        }
+                                    } else {
+                                        if (choice in ((question.correctAnswer as? QuestionAnswer.Multiple)?.answers
+                                                ?: emptySet()) && question.type == QuestionType.MULTIPLE_SELECTION
+                                        ) {
+                                            Icons.Filled.CheckBox
+                                        } else {
+                                            Icons.Filled.CheckBoxOutlineBlank
+                                        }
+                                    }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             modifier = Modifier.size(height = 16.dp, width = 16.dp),
-                                            imageVector = Icons.Filled.RadioButtonChecked,
+                                            imageVector = icon,
                                             contentDescription = "Choice"
                                         )
                                         Text(modifier = Modifier.padding(start = 4.dp), text = choice)
@@ -561,7 +583,7 @@ fun QuestionCard(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 18.sp
                             )
-                            Text(text = question.correctAnswer)
+                            Text(text = question.correctAnswer.formatted())
                         }
                         Row(modifier = Modifier) {
                             Text(
@@ -576,14 +598,15 @@ fun QuestionCard(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            Icon(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .rotate(arrowRotation),
-                imageVector = Icons.Filled.ArrowDropDown,
-                contentDescription = "Drop down arrow"
-            )
+            if (!isEditMode) {
+                Icon(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .rotate(arrowRotation),
+                    imageVector = Icons.Filled.ArrowDropDown,
+                    contentDescription = "Drop down arrow"
+                )
+            }
         }
-
     }
 }
