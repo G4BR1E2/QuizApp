@@ -1,5 +1,6 @@
 package com.example.quizapp.ui.screens.topicQuestions
 
+import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.quizapp.data.model.Question
@@ -36,7 +37,7 @@ class TopicQuestionsViewModel @AssistedInject constructor(
         val isEditMode: Boolean,
         val questionToDelete: Question?,
         val selectedQuestionIds: Set<Int>,
-        val isOpenDeleteBatchDialog: Boolean
+        val isOpenDeleteBatchDialog: Boolean,
     )
 
     val uiState: StateFlow<TopicQuestionsUiState> = combine(
@@ -48,13 +49,13 @@ class TopicQuestionsViewModel @AssistedInject constructor(
             isEditMode,
             questionToDelete,
             selectedQuestionIds,
-            isOpenDeleteBatchDialog
+            isOpenDeleteBatchDialog,
         ) { isEdit, question, selectedIds, isOpenBatch ->
             EditState(
                 isEditMode = isEdit,
                 questionToDelete = question,
                 selectedQuestionIds = selectedIds,
-                isOpenDeleteBatchDialog = isOpenBatch
+                isOpenDeleteBatchDialog = isOpenBatch,
             )
         }
     ) { topic, questions, filters, sortOpt, editState ->
@@ -62,9 +63,19 @@ class TopicQuestionsViewModel @AssistedInject constructor(
             when (sortOpt) {
                 QuestionSortOption.ASC -> list.sortedBy { it.questionText.lowercase() }
                 QuestionSortOption.DESC -> list.sortedByDescending { it.questionText.lowercase() }
+                QuestionSortOption.CREATION_DATE_OLDEST_FIRST -> list.sortedBy { it.id }
+                QuestionSortOption.CREATION_DATE_LATEST_FIRST -> list.sortedByDescending { it.id }
                 null -> list
             }
         }
+
+        val idsCount = filteredAndSortedQuestions.count { it.id in selectedQuestionIds.value }
+        val triStateCheckboxState = when (idsCount) {
+            0 -> ToggleableState.Off
+            filteredAndSortedQuestions.count() -> ToggleableState.On
+            else -> ToggleableState.Indeterminate
+        }
+
         TopicQuestionsUiState(
             topic = topic,
             displayedQuestions = filteredAndSortedQuestions,
@@ -74,7 +85,8 @@ class TopicQuestionsViewModel @AssistedInject constructor(
             isEditMode = editState.isEditMode,
             selectedQuestionIds = editState.selectedQuestionIds,
             questionToDelete = editState.questionToDelete,
-            isOpenDeleteBatchDialog = editState.isOpenDeleteBatchDialog
+            isOpenDeleteBatchDialog = editState.isOpenDeleteBatchDialog,
+            triStateCheckboxState = triStateCheckboxState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -93,6 +105,15 @@ class TopicQuestionsViewModel @AssistedInject constructor(
         } else {
             isEditMode.value = true
             selectedQuestionIds.value = setOf(questionId)
+        }
+    }
+
+    fun toggleTriStateCheckbox() {
+        val displayedIds = uiState.value.displayedQuestions.map { it.id }
+        val allSelected = displayedIds.all { it in selectedQuestionIds.value }
+
+        selectedQuestionIds.update {
+            if (allSelected) emptySet() else displayedIds.toSet()
         }
     }
 
@@ -163,5 +184,6 @@ data class TopicQuestionsUiState(
     val isEditMode: Boolean = false,
     val selectedQuestionIds: Set<Int> = emptySet(),
     val questionToDelete: Question? = null,
-    val isOpenDeleteBatchDialog: Boolean = false
+    val isOpenDeleteBatchDialog: Boolean = false,
+    val triStateCheckboxState: ToggleableState = ToggleableState.Off
 )

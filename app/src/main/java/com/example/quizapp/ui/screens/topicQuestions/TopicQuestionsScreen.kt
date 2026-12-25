@@ -4,15 +4,26 @@ import android.os.Parcelable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -58,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,7 +81,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -97,7 +112,9 @@ fun List<Question>.applyQuestionFilters(filters: QuestionFilters): List<Question
 
 enum class QuestionSortOption(val text: String) {
     ASC("Ascending (A-Z)"),
-    DESC("Descending (Z-A)")
+    DESC("Descending (Z-A)"),
+    CREATION_DATE_LATEST_FIRST("Creation latest first"),
+    CREATION_DATE_OLDEST_FIRST("Creation oldest first")
 }
 
 @Composable
@@ -110,126 +127,174 @@ fun TopicQuestionsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
+    BackHandler(enabled = uiState.isEditMode) {
+        viewModel.exitEditMode()
+    }
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopicQuestionsTopAppBar(
                 title = {
                     Text(
                         text =
-                            if (uiState.isEditMode)
+                            if (uiState.isEditMode){
                                 when {
                                     uiState.selectedQuestionIds.isEmpty() -> "Select questions"
                                     else -> "Selected questions: ${uiState.selectedQuestionIds.count()}"
                                 }
-                            else { uiState.topic?.name ?: "" }
+                            } else { uiState.topic?.name ?: "" }
                     )
                 },
                 scrollBehavior = scrollBehavior,
                 onBackClick = onTopAppBarBackClick,
                 isEnabledEditMode = uiState.isEditMode,
                 onCancelEditClick = { viewModel.exitEditMode() },
-                onSortOptionSelected = { sortOption -> viewModel.selectSortOption(sortOption) }
+                onSortOptionSelected = { sortOption -> viewModel.selectSortOption(sortOption) },
+                selectedSortOption = uiState.sortOption
             )
         },
-        bottomBar = {
-            AnimatedVisibility(uiState.isEditMode) {
-                TopicQuestionsBottomAppBar(
-                    buttonEnabled = uiState.selectedQuestionIds.isNotEmpty(),
-                    onDeleteClick = { viewModel.requestBatchDelete() }
-                )
-            }
-        },
         floatingActionButton = {
-            AnimatedVisibility(!uiState.isEditMode) {
+            AnimatedVisibility(
+                visible = !uiState.isEditMode,
+                enter = scaleIn(
+                    animationSpec = tween(durationMillis = 150)
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 150)
+                ),
+                exit = scaleOut(
+                    animationSpec = tween(durationMillis = 150)
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 150)
+                )
+            ) {
                 ExtendedFloatingActionButton(
                     onClick = { onNavigateToNewQuestionDialog(viewModel.topicId) },
                     icon = { Icon(Icons.Filled.Add, "Add question")},
                     text = { Text("Add question") }
                 )
             }
-        },
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+        }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-        ) {
-            if (uiState.questionCount > 0) {
-                AnimatedVisibility(!uiState.isEditMode) {
-                    QuestionFilterChips(
-                        modifier = Modifier,
-                        onChipToggle = { updatedFilters -> viewModel.updateFilters(updatedFilters)},
-                        questionFilters = uiState.filters,
-                        onFiltersClear = { viewModel.clearFilters() }
-                    )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.padding(padding)) {
+                if (uiState.questionCount > 0) {
+                    AnimatedContent(uiState.isEditMode) { isEditMode ->
+                        if (isEditMode) {
+                            Row(
+                                modifier = Modifier.clickable(
+                                    onClick = { viewModel.toggleTriStateCheckbox() },
+                                    indication = null,
+                                    interactionSource = remember { MutableInteractionSource() }
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Start
+                            ) {
+                                TriStateCheckbox(
+                                    state = uiState.triStateCheckboxState,
+                                    onClick = { viewModel.toggleTriStateCheckbox() }
+                                )
+                                Text(text = "Select all")
+                            }
+                        } else {
+                            QuestionFilterChips(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                onChipToggle = { updatedFilters -> viewModel.updateFilters(updatedFilters)},
+                                questionFilters = uiState.filters,
+                                onFiltersClear = { viewModel.clearFilters() }
+                            )
+                        }
+                    }
                 }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            when {
-                uiState.questionCount == 0 -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            modifier = Modifier.padding(20.dp),
-                            text = "No questions yet. Add a question to get started.",
-                            textAlign = TextAlign.Center
+
+                when {
+                    uiState.questionCount == 0 -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(padding),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                modifier = Modifier.padding(20.dp),
+                                text = "No questions yet. Add a question to get started.",
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                    uiState.displayedQuestions.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(padding),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "No questions that match the selected filters.",
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    modifier = Modifier.clickable(
+                                        onClick = { viewModel.clearFilters() }
+                                    ),
+                                    text = "Clear filters",
+                                    style = TextStyle(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        textDecoration = TextDecoration.Underline,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        QuestionList(
+                            modifier = Modifier.fillMaxSize(),
+                            selectedQuestionIds = uiState.selectedQuestionIds,
+                            questions = uiState.displayedQuestions,
+                            onEditQuestionClick = { questionId -> onNavigateToEditQuestionDialog(questionId) },
+                            onDeleteQuestionClick = {
+                                    question -> viewModel.requestSingleDelete(question)
+                            },
+                            onLongQuestionClick = { questionId ->
+                                viewModel.toggleEditMode(questionId)
+                            },
+                            isEditMode = uiState.isEditMode,
+                            onCheckedChanged = { questionId ->
+                                viewModel.toggleQuestionSelection(questionId)
+                            },
+                            sortOption = uiState.sortOption
                         )
                     }
                 }
-                uiState.displayedQuestions.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "No questions that match the selected filters.",
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                modifier = Modifier.clickable(
-                                    onClick = { viewModel.clearFilters() }
-                                ),
-                                text = "Clear filters",
-                                style = TextStyle(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    textDecoration = TextDecoration.Underline,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                            )
-                        }
-                    }
-                }
-                else -> {
-                    QuestionList(
-                        modifier = Modifier.fillMaxSize(),
-                        selectedQuestionIds = uiState.selectedQuestionIds,
-                        questions = uiState.displayedQuestions,
-                        onEditQuestionClick = { questionId -> onNavigateToEditQuestionDialog(questionId) },
-                        onDeleteQuestionClick = {
-                                question -> viewModel.requestSingleDelete(question)
-                        },
-                        onLongQuestionClick = { questionId ->
-                            viewModel.toggleEditMode(questionId)
-                        },
-                        isEditMode = uiState.isEditMode,
-                        onCheckedChanged = { questionId ->
-                            viewModel.toggleQuestionSelection(questionId)
-                        }
-                    )
-                }
+            }
+
+            AnimatedVisibility(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                visible = uiState.isEditMode,
+                enter = slideInVertically(
+                    initialOffsetY = { it/2 },
+                    animationSpec = tween(durationMillis = 150)
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 150)
+                ),
+                exit = slideOutVertically(
+                    targetOffsetY = { it/2 },
+                    animationSpec = tween(durationMillis = 150)
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 150)
+                )
+            ) {
+                TopicQuestionsBottomAppBar(
+                    buttonEnabled = uiState.selectedQuestionIds.isNotEmpty(),
+                    onDeleteClick = { viewModel.requestBatchDelete() }
+                )
             }
         }
 
@@ -272,10 +337,6 @@ fun TopicQuestionsScreen(
                 onConfirmRequest = { viewModel.confirmBatchDelete() }
             )
         }
-    }
-
-    BackHandler(enabled = uiState.isEditMode) {
-        viewModel.exitEditMode()
     }
 }
 
@@ -359,7 +420,8 @@ fun TopicQuestionsTopAppBar(
     onBackClick: () -> Unit,
     isEnabledEditMode: Boolean,
     onCancelEditClick: () -> Unit,
-    onSortOptionSelected: (QuestionSortOption) -> Unit
+    onSortOptionSelected: (QuestionSortOption) -> Unit,
+    selectedSortOption: QuestionSortOption?
 ) {
     CenterAlignedTopAppBar(
         title = title,
@@ -369,16 +431,13 @@ fun TopicQuestionsTopAppBar(
             AnimatedContent(
                 targetState = isEnabledEditMode
             ) { isEditMode ->
-                when (isEditMode) {
-                    true -> {
-                        IconButton(onClick = onCancelEditClick) {
-                            Icon(Icons.Filled.Cancel, contentDescription = "Quiz edit mode button")
-                        }
+                if (isEditMode) {
+                    IconButton(onClick = onCancelEditClick) {
+                        Icon(Icons.Filled.Cancel, contentDescription = "Cancel questions edit")
                     }
-                    false -> {
-                        IconButton(onClick = onBackClick) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back button")
-                        }
+                } else {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back button")
                     }
                 }
             }
@@ -396,6 +455,7 @@ fun TopicQuestionsTopAppBar(
                 ) {
                     QuestionSortOption.entries.forEach { option ->
                         DropdownMenuItem(
+                            modifier = Modifier.background(color = if (option == selectedSortOption) Color.DarkGray else Color.Transparent),
                             text = { Text(text = option.text) },
                             onClick = {
                                 expanded = false
@@ -418,16 +478,22 @@ fun QuestionList(
     onDeleteQuestionClick: (Question) -> Unit,
     onLongQuestionClick: (Int) -> Unit,
     isEditMode: Boolean,
-    onCheckedChanged: (Int) -> Unit
+    onCheckedChanged: (Int) -> Unit,
+    sortOption: QuestionSortOption?
 ) {
     val listState = rememberLazyListState()
-    LaunchedEffect(questions.maxOfOrNull { it.id }) {
+    val bottomPadding by animateDpAsState(
+        if (isEditMode) { BottomAppBarDefaults.FlexibleBottomAppBarHeight + 12.dp } else 90.dp
+    )
+
+    LaunchedEffect(questions.maxOfOrNull { it.id }, sortOption) {
         listState.animateScrollToItem(0)
     }
 
     LazyColumn(
         modifier = modifier,
         state = listState,
+        contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding, start = 12.dp, end = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         items(questions, key = { it.id }) { question ->
@@ -487,39 +553,38 @@ fun QuestionCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AnimatedVisibility(isEditMode) {
+                    Icon(
+                        imageVector = Icons.Filled.QuestionMark,
+                        contentDescription = "Question"
+                    )
+
+                    AnimatedContent(isEditMode) { isEditMode ->
+                        if (isEditMode) {
                             Checkbox(
                                 modifier = Modifier.requiredSize(24.dp),
                                 checked = isChecked,
                                 onCheckedChange = { onCheckChanged() }
                             )
-                        }
-                        Icon(
-                            imageVector = Icons.Filled.QuestionMark,
-                            contentDescription = "Question"
-                        )
-                    }
-
-                    AnimatedVisibility(!isEditMode) {
-                        Row() {
-                            IconButton(
-                                onClick = onEditClick,
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Edit,
-                                    contentDescription = "EditQuestionIcon",
-                                )
-                            }
-                            IconButton(
-                                onClick = onDeleteClick,
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Delete,
-                                    contentDescription = "DeleteQuestionIcon",
-                                )
+                        } else {
+                            Row() {
+                                IconButton(
+                                    onClick = onEditClick,
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Edit,
+                                        contentDescription = "EditQuestionIcon",
+                                    )
+                                }
+                                IconButton(
+                                    onClick = onDeleteClick,
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = "DeleteQuestionIcon",
+                                    )
+                                }
                             }
                         }
                     }
