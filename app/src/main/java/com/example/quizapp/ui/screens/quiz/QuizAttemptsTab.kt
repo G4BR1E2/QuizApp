@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,6 +78,7 @@ import com.example.quizapp.data.model.Topic
 import com.example.quizapp.utils.AttemptSelectableDates
 import com.example.quizapp.utils.getDateDaysAgoMillis
 import com.example.quizapp.utils.toFormattedDate
+import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -215,7 +217,6 @@ fun QuizAttemptsTab(
             topics = topics,
             onApplyFilters = {
                 filters -> onAttemptsFilter(filters)
-                isOpenFiltersBottomSheet = false
             },
             onDismissRequest = { isOpenFiltersBottomSheet = false },
             earliestAttemptDate = earliestAttemptDate,
@@ -307,6 +308,7 @@ fun AttemptFiltersBottomSheet(
     latestAttemptDate: Long? = null
 ) {
     var selectedFilters by rememberSaveable { mutableStateOf(filters) }
+    val scope = rememberCoroutineScope()
 
     val scoreRangeSliderState = rememberRangeSliderState(
         startValue = filters.minScorePercent?.toFloat() ?: 0f,
@@ -652,7 +654,12 @@ fun AttemptFiltersBottomSheet(
                         )
 
                         onApplyFilters(selectedFilters)
-                        onDismissRequest()
+
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            if (!sheetState.isVisible) {
+                                onDismissRequest()
+                            }
+                        }
                     }
                 ) {
                     Text(text = "Apply filters")

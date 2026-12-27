@@ -60,7 +60,6 @@ import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.QuestionType
-import com.example.quizapp.ui.screens.topicQuestions.MultipleSelectionQuestion
 
 
 enum class DisplayAxis(val text: String) {

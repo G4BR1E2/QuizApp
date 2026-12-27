@@ -23,6 +23,22 @@ fun getDateDaysAgoMillis(days: Long): Long {
     return LocalDate.now(ZoneId.systemDefault()).minusDays(days).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 }
 
+fun Long.toLocalDate(): LocalDate {
+    return Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
+}
+
+fun Iterable<Long>.getLongestStreakDays(): Int {
+    var streak = 0
+    val dateToday = LocalDate.now()
+    this.map { it.toLocalDate() }.distinct().sortedDescending().forEachIndexed { index, dateTimeMillis ->
+        if (dateTimeMillis.plusDays(index.toLong()) in setOf(dateToday, dateToday.minusDays(1))) {
+            ++streak
+        }
+    }
+
+    return streak
+}
+
 class AttemptSelectableDates(val start: Long, val end: Long) : SelectableDates {
     private val startUtc = Instant.ofEpochMilli(start)
         .atZone(ZoneId.systemDefault())

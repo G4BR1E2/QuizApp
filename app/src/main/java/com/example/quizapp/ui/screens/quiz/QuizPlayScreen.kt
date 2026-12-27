@@ -15,8 +15,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -50,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.quizapp.data.model.Question
-import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.data.model.TRUE_FALSE_OPTIONS
 import com.example.quizapp.ui.components.ConfirmDialog
@@ -92,11 +89,10 @@ fun QuizPlayScreen(
                             .padding(10.dp)
                             .fillMaxWidth(),
                         uiState = uiState,
+                        fillInQuestionTextFieldState = viewModel.fillInQuestionTextFieldState,
                         onOptionSelected = { option -> viewModel.onOptionSelected(option) },
                         onOptionToggled = { option -> viewModel.onMultipleOptionToggled(option) },
-                        onNextClick = { userAnswer ->
-                            viewModel.onNextOrFinishClick(userAnswer)
-                        }
+                        onNextClick = { viewModel.onNextOrFinishClick() }
                     )
                 }
             }
@@ -250,23 +246,12 @@ fun QuizFinishContent(
 fun QuizQuestionList(
     modifier: Modifier = Modifier,
     uiState: QuizPlayUiState,
+    fillInQuestionTextFieldState: TextFieldState,
     onOptionSelected: (String) -> Unit,
     onOptionToggled: (String) -> Unit,
-    onNextClick: (QuestionAnswer) -> Unit
+    onNextClick: () -> Unit
 ) {
     val currentQuestion = uiState.currentQuestion ?: return
-    val fillInQuestionTextFieldState = rememberTextFieldState("")
-
-    val onNextBtnClick = {
-        val userAnswer = when (currentQuestion.type) {
-            QuestionType.FILL_IN -> QuestionAnswer.Single(fillInQuestionTextFieldState.text.toString())
-            QuestionType.MULTIPLE_CHOICE -> QuestionAnswer.Single(uiState.selectedOption)
-            QuestionType.TRUE_FALSE -> QuestionAnswer.Single(uiState.selectedOption)
-            QuestionType.MULTIPLE_SELECTION -> QuestionAnswer.Multiple(uiState.selectedMultipleOptions)
-        }
-        onNextClick(userAnswer)
-        fillInQuestionTextFieldState.clearText()
-    }
 
     Column(modifier = modifier) {
         QuizQuestionCard(
@@ -282,7 +267,7 @@ fun QuizQuestionList(
 
         OutlinedButton(
             modifier = Modifier.align(Alignment.End),
-            onClick = onNextBtnClick
+            onClick = onNextClick
         ) {
             Text(
                 text = if (uiState.isLastQuestion) "Finish" else "Next question",

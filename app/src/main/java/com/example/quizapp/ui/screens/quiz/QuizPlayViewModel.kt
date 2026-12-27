@@ -1,11 +1,13 @@
 package com.example.quizapp.ui.screens.quiz
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.Question
 import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionAttempt
+import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.data.model.Topic
 import com.example.quizapp.data.repository.AttemptRepository
 import com.example.quizapp.data.repository.QuestionRepository
@@ -31,18 +33,19 @@ class QuizPlayViewModel @AssistedInject constructor(
     private val attemptRepository: AttemptRepository
 ) : ViewModel() {
 
+    val fillInQuestionTextFieldState = TextFieldState()
     private val quizStartTimeMillis: Long = Clock.System.now().toEpochMilliseconds()
     private val isOpenQuitQuizDialog = MutableStateFlow(false)
     private val isOpenFinishQuizDialog = MutableStateFlow(false)
     private val selectedMultipleChoiceOption = MutableStateFlow("")
-    private val questionAttempts = MutableStateFlow<List<QuestionAttempt>>(emptyList())
+    private val questionIdToAnswer = MutableStateFlow<Map<Int, QuestionAnswer>>(emptyMap())
     private val currentQuestionIndex = MutableStateFlow(0)
     private val isQuizFinished = MutableStateFlow(false)
     private val selectedMultipleSelectionOptions = MutableStateFlow<Set<String>>(emptySet())
 
     private data class QuizPlayState(
         val selectedMultipleChoiceOption: String = "",
-        val questionAttempts: List<QuestionAttempt> = emptyList(),
+        val questionIdToAnswer: Map<Int, QuestionAnswer> = emptyMap(),
         val currentQuestionIndex: Int = 0,
         val isQuizFinished: Boolean = false,
         val selectedMultipleSelectionOptions: Set<String> = emptySet()
@@ -58,7 +61,7 @@ class QuizPlayViewModel @AssistedInject constructor(
         questionRepository.getQuestionsForTopic(topicId),
         combine(
             selectedMultipleChoiceOption,
-            questionAttempts,
+            questionIdToAnswer,
             currentQuestionIndex,
             isQuizFinished,
             selectedMultipleSelectionOptions
@@ -79,7 +82,7 @@ class QuizPlayViewModel @AssistedInject constructor(
         QuizPlayUiState(
             topic = topic,
             topicQuestions = questions,
-            questionAttempts = playState.questionAttempts,
+            questionIdToAnswer = playState.questionIdToAnswer,
             currentQuestionIndex = playState.currentQuestionIndex,
             selectedOption = playState.selectedMultipleChoiceOption,
             isOpenQuizQuizDialog = dialogState.isOpenQuitQuizDialog,
@@ -108,23 +111,17 @@ class QuizPlayViewModel @AssistedInject constructor(
         }
     }
 
-    fun onNextOrFinishClick(userAnswer: QuestionAnswer) {
+    fun onNextOrFinishClick() {
         val state = uiState.value
         val currentQuestion = state.currentQuestion ?: return
 
-        questionAttempts.value = questionAttempts.value.plus(
-            QuestionAttempt(
-                question = currentQuestion,
-                userAnswer = userAnswer
-            )
-        )
-
-        selectedMultipleChoiceOption.value = ""
-        selectedMultipleSelectionOptions.value = emptySet()
+        saveCurrentAnswer(currentQuestion)
 
         if (state.isLastQuestion) {
             isOpenFinishQuizDialog.value = true
         } else {
+            selectedMultipleChoiceOption.value = ""
+            selectedMultipleSelectionOptions.value = emptySet()
             currentQuestionIndex.value++
         }
     }
@@ -141,16 +138,44 @@ class QuizPlayViewModel @AssistedInject constructor(
         isOpenFinishQuizDialog.value = false
     }
 
-    fun onConfirmFinishQuiz() {
-        isOpenFinishQuizDialog.value = false
-        isQuizFinished.value = true
+    private fun saveCurrentAnswer(question: Question) {
 
+        val answer: QuestionAnswer = when (question.type) {
+            QuestionType.FILL_IN -> {
+                val text = fillInQuestionTextFieldState.text.toString().trim()
+                QuestionAnswer.Single(text)
+            }
+            QuestionType.MULTIPLE_CHOICE -> {
+                val option = selectedMultipleChoiceOption.value.trim()
+                QuestionAnswer.Single(option)
+            }
+            QuestionType.TRUE_FALSE -> {
+                val option = selectedMultipleChoiceOption.value.trim()
+                QuestionAnswer.Single(option)
+            }
+            QuestionType.MULTIPLE_SELECTION -> {
+                val options = selectedMultipleSelectionOptions.value
+                QuestionAnswer.Multiple(options)
+            }
+        }
+
+        questionIdToAnswer.update { answers ->
+            answers.plus(question.id to answer)
+        }
+    }
+
+    fun onConfirmFinishQuiz() {
+        val state = uiState.value
+        val questionAttempts = state.questionAttempts
         val endTimeMillis = Clock.System.now().toEpochMilliseconds()
         val totalQuestions = uiState.value.topicQuestions.count()
 
+        isOpenFinishQuizDialog.value = false
+        isQuizFinished.value = true
+
         viewModelScope.launch {
             val nextAttemptNumber = attemptRepository.getNumberOfAttempts(topicId) + 1
-            val score = questionAttempts.value.count {it.isCorrect}
+            val score = questionAttempts.count { it.isCorrect }
             attemptRepository.insertAttempt(
                 Attempt(
                     attemptNumber = nextAttemptNumber,
@@ -159,7 +184,7 @@ class QuizPlayViewModel @AssistedInject constructor(
                     start = quizStartTimeMillis,
                     end = endTimeMillis,
                     topicId = topicId,
-                    questionAttempts = questionAttempts.value
+                    questionAttempts = questionAttempts
                 )
             )
         }
@@ -174,7 +199,7 @@ class QuizPlayViewModel @AssistedInject constructor(
 data class QuizPlayUiState(
     val topic: Topic? = null,
     val topicQuestions: List<Question> = emptyList(),
-    val questionAttempts: List<QuestionAttempt> = emptyList(),
+    val questionIdToAnswer: Map<Int, QuestionAnswer> = emptyMap(),
     val currentQuestionIndex: Int = 0,
     val selectedOption: String = "",
     val isOpenQuizQuizDialog: Boolean = false,
@@ -185,5 +210,10 @@ data class QuizPlayUiState(
 ) {
     val currentQuestion: Question? get() = topicQuestions.getOrNull(currentQuestionIndex)
     val isLastQuestion: Boolean get() = topicQuestions.lastIndex == currentQuestionIndex
+    val questionAttempts: List<QuestionAttempt> get() = topicQuestions.mapNotNull { question ->
+        questionIdToAnswer[question.id]?.let { answer ->
+            QuestionAttempt(question = question, userAnswer = answer)
+        }
+    }
     val correctCount: Int get() = questionAttempts.count { it.isCorrect }
 }
