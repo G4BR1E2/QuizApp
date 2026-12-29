@@ -100,7 +100,7 @@ fun TopicDialog(
                         val description = if (topicDescriptionTextFieldState.text.isBlank()) null else topicDescriptionTextFieldState.text.toString().trim()
 
                         val topic = Topic(
-                            id = selectedTopic?.id ?: 0,
+                            topicId = selectedTopic?.topicId ?: 0,
                             name = name,
                             description = description
                         )

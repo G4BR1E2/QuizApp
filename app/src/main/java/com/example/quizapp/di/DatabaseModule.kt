@@ -3,6 +3,7 @@ package com.example.quizapp.di
 import android.content.Context
 import com.example.quizapp.data.database.QuizDatabase
 import com.example.quizapp.data.database.dao.AttemptDao
+import com.example.quizapp.data.database.dao.CustomQuizDao
 import com.example.quizapp.data.database.dao.QuestionDao
 import com.example.quizapp.data.database.dao.TopicDao
 import dagger.Module
@@ -28,4 +29,7 @@ object DatabaseModule {
 
     @Provides
     fun provideAttemptDao(database: QuizDatabase): AttemptDao = database.attemptDao()
+
+    @Provides
+    fun provideCustomQuizDao(database: QuizDatabase): CustomQuizDao = database.customQuizDao()
 }

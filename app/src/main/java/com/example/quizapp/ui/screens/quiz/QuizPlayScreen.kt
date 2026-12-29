@@ -63,7 +63,7 @@ fun QuizPlayScreen(
     Scaffold(
         topBar = {
             QuizPlayTopAppBar(
-                topicName = uiState.topic?.name ?: "",
+                topicName = uiState.title,
                 scrollBehavior = scrollBehavior,
                 onBackClick = { viewModel.onOpenQuitQuizDialog() }
             )
@@ -79,7 +79,7 @@ fun QuizPlayScreen(
                 uiState.isQuizFinished -> {
                     QuizFinishContent(
                         correctAnswersCount = uiState.correctCount,
-                        totalQuestions = uiState.topicQuestions.count(),
+                        totalQuestions = uiState.questions.count(),
                         onBackClick = onBackClick
                     )
                 }
@@ -100,7 +100,7 @@ fun QuizPlayScreen(
 
         if (uiState.isOpenQuizQuizDialog) {
             QuitQuizDialog(
-                topicName = uiState.topic?.name ?: "",
+                topicName = uiState.title,
                 onDismissRequest = { viewModel.onDismissQuitQuizDialog() },
                 onConfirmRequest = {
                     viewModel.onDismissQuitQuizDialog()

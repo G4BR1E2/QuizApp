@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 @Entity
 data class Topic(
     @PrimaryKey(autoGenerate = true)
-    val id: Int = 0,
+    val topicId: Int = 0,
     val name: String,
     val description: String?
 )

@@ -81,7 +81,7 @@ fun QuizAttemptsDetailsScreen(
         contentWindowInsets = WindowInsets(),
         topBar = {
             AttemptDetailsTopAppBar(
-                title = { Text(text = "${uiState.topicName ?: "Unknown"} topic - Attempt ${uiState.attempt?.attemptNumber}") },
+                title = { Text(text = "${uiState.title ?: "Unknown"} topic - Attempt ${uiState.attempt?.attemptNumber}") },
                 scrollBehavior = scrollBehavior,
                 onBackClick = onBackClick,
                 displayAxis = displayAxis,

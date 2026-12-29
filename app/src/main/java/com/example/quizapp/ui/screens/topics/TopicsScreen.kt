@@ -76,15 +76,6 @@ import com.example.quizapp.data.model.Topic
 import com.example.quizapp.data.model.TopicWithQuestionCount
 import com.example.quizapp.ui.components.ConfirmDialog
 
-enum class TopicSortOption(val text: String) {
-    NAME_ASC("Name ascending (A-Z)"),
-    NAME_DESC("Name descending (Z-A)"),
-    QUESTION_COUNT_ASC("Questions count ascending"),
-    QUESTION_COUNT_DESC("Question count descending"),
-    CREATION_DATE_LATEST_FIRST("Creation latest first"),
-    CREATION_DATE_OLDEST_FIRST("Creation oldest first")
-}
-
 @Composable
 fun TopicsScreen(
     viewModel: TopicsViewModel,
@@ -366,18 +357,18 @@ fun TopicList(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding, start = 12.dp, end = 12.dp)
     ) {
-        items(topics, key = { it.topic.id }) { item ->
+        items(topics, key = { it.topic.topicId }) { item ->
             TopicCard(
                 modifier = Modifier.animateItem(),
                 topic = item.topic,
                 questionCount = item.questionCount,
-                onClick = { onTopicClick(item.topic.id) },
-                onEditClick = { onEditTopicClick(item.topic.id) },
+                onClick = { onTopicClick(item.topic.topicId) },
+                onEditClick = { onEditTopicClick(item.topic.topicId) },
                 onDeleteClick = { onDeleteTopicClick(item.topic) },
-                onLongClick = { onLongTopicClick(item.topic.id) },
+                onLongClick = { onLongTopicClick(item.topic.topicId) },
                 isEditMode = isEditMode,
-                isChecked = item.topic.id in selectedTopicIds,
-                onCheckedChanged = { onCheckedChanged(item.topic.id) }
+                isChecked = item.topic.topicId in selectedTopicIds,
+                onCheckedChanged = { onCheckedChanged(item.topic.topicId) }
             )
         }
     }

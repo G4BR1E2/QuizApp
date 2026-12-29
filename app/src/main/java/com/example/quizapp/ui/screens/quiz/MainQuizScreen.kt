@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.quizapp.navigation.QuizSource
 
 enum class QuizTab(val title: String) {
     CHOOSE_QUIZ_TOPIC("Quizzes"),
@@ -20,7 +21,7 @@ enum class QuizTab(val title: String) {
 @Composable
 fun MainQuizScreen(
     viewModel: QuizOverviewViewModel,
-    onNavigateToQuizPlayScreen: (Int) -> Unit,
+    onNavigateToQuizPlayScreen: (QuizSource) -> Unit,
     onNavigateToNewTopicDialog: () -> Unit,
     onNavigateToNewQuestionDialog: (Int) -> Unit,
     onNavigateToAttemptDetailsScreen: (Int) -> Unit,
@@ -49,15 +50,16 @@ fun MainQuizScreen(
             when (uiState.selectedTab) {
                 QuizTab.CHOOSE_QUIZ_TOPIC -> ChooseQuizTopicTab(
                     modifier = Modifier.fillMaxSize(),
-                    topics = uiState.topics,
+                    quizzes = uiState.quizzes,
                     questions = uiState.questions,
                     attempts = uiState.allAttempts,
-                    onTopicPlay = { topicId -> onNavigateToQuizPlayScreen(topicId) },
+                    onTopicPlay = { quizSource -> onNavigateToQuizPlayScreen(quizSource) },
                     onAddTopic = onNavigateToNewTopicDialog,
                     onAddQuestion = { topicId -> onNavigateToNewQuestionDialog(topicId) }
                 )
                 QuizTab.QUIZ_ATTEMPTS -> QuizAttemptsTab(
                     modifier = Modifier.fillMaxSize(),
+                    quizzes = uiState.quizzes,
                     attempts = uiState.filteredAttempts,
                     attemptsCount = uiState.allAttempts.count(),
                     topics = uiState.topics,

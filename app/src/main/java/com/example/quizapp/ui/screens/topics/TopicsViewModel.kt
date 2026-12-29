@@ -7,14 +7,25 @@ import com.example.quizapp.data.model.Topic
 import com.example.quizapp.data.model.TopicWithQuestionCount
 import com.example.quizapp.data.repository.TopicRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+enum class TopicSortOption(val text: String) {
+    NAME_ASC("Name ascending (A-Z)"),
+    NAME_DESC("Name descending (Z-A)"),
+    QUESTION_COUNT_ASC("Questions count ascending"),
+    QUESTION_COUNT_DESC("Question count descending"),
+    LATEST_FIRST("Latest first"),
+    OLDEST_FIRST("Oldest first")
+}
 
 @HiltViewModel
 class TopicsViewModel @Inject constructor(
@@ -25,10 +36,15 @@ class TopicsViewModel @Inject constructor(
     private val selectedTopicIds = MutableStateFlow<Set<Int>>(emptySet())
     private val isOpenDeleteBatchDialog = MutableStateFlow(false)
     private val topicToDelete = MutableStateFlow<Topic?>(null)
-    private val sortOption = MutableStateFlow<TopicSortOption?>(null)
+    private val sortOption = MutableStateFlow(TopicSortOption.LATEST_FIRST)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val sortedTopicsWithQuestionCountFlow = sortOption.flatMapLatest { option ->
+        topicRepository.getTopicsWithQuestionCount(option)
+    }
 
     val uiState: StateFlow<TopicsUiState> = combine(
-        topicRepository.getTopicsWithQuestionCount(),
+        sortedTopicsWithQuestionCountFlow,
         isEditMode,
         selectedTopicIds,
         combine(
@@ -37,25 +53,16 @@ class TopicsViewModel @Inject constructor(
             ) { isOpenDeleteBatch, topicToDelete -> Pair(isOpenDeleteBatch, topicToDelete)},
         sortOption
     ) { topics, editMode, selectedIds, deleteState, sortOpt ->
-        val sortedTopics =
-            when (sortOption.value) {
-                TopicSortOption.NAME_ASC -> topics.sortedBy { it.topic.name }
-                TopicSortOption.NAME_DESC -> topics.sortedByDescending { it.topic.name }
-                TopicSortOption.QUESTION_COUNT_ASC -> topics.sortedBy { it.questionCount }
-                TopicSortOption.QUESTION_COUNT_DESC -> topics.sortedByDescending { it.questionCount }
-                TopicSortOption.CREATION_DATE_OLDEST_FIRST -> topics.sortedBy { it.topic.id }
-                TopicSortOption.CREATION_DATE_LATEST_FIRST -> topics.sortedByDescending { it.topic.id }
-                null -> topics
-            }
 
-        val idsCount = sortedTopics.count { it.topic.id in selectedTopicIds.value }
+        val idsCount = topics.count { it.topic.topicId in selectedTopicIds.value }
         val triState = when (idsCount) {
             0 -> ToggleableState.Off
-            sortedTopics.count() -> ToggleableState.On
+            topics.count() -> ToggleableState.On
             else -> ToggleableState.Indeterminate
         }
+
         TopicsUiState(
-            topics = sortedTopics,
+            topics = topics,
             isEditMode = editMode,
             sortOption = sortOpt,
             selectedTopicIds = selectedIds,
@@ -70,7 +77,7 @@ class TopicsViewModel @Inject constructor(
     )
 
     fun getTopicNames(): String {
-        return uiState.value.topics.filter { it.topic.id in selectedTopicIds.value }.joinToString {
+        return uiState.value.topics.filter { it.topic.topicId in selectedTopicIds.value }.joinToString {
             it.topic.name
         }
     }
@@ -95,7 +102,7 @@ class TopicsViewModel @Inject constructor(
     }
 
     fun toggleTriStateCheckbox() {
-        val displayedIds = uiState.value.topics.map { it.topic.id }
+        val displayedIds = uiState.value.topics.map { it.topic.topicId }
         val allSelected = displayedIds.all { it in selectedTopicIds.value }
 
         selectedTopicIds.update {
@@ -144,7 +151,7 @@ class TopicsViewModel @Inject constructor(
 data class TopicsUiState(
     val topics: List<TopicWithQuestionCount> = emptyList(),
     val isEditMode: Boolean = false,
-    val sortOption: TopicSortOption? = null,
+    val sortOption: TopicSortOption = TopicSortOption.LATEST_FIRST,
     val selectedTopicIds: Set<Int> = emptySet(),
     val isOpenDeleteBatchDialog: Boolean = false,
     val topicToDelete: Topic? = null,

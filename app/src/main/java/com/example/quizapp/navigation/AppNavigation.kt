@@ -44,15 +44,15 @@ fun AppNavigation(
         )
     }
 
-    val entryProvider = entryProvider<NavKey> {
+    val entryProvider = entryProvider {
         entry<HomeRoute> {
             val viewModel: HomeViewModel = hiltViewModel()
             HomeScreen(
                 viewModel = viewModel,
                 bottomBar = bottomBar,
                 onAddTopicClick = { navigator.navigate(NewTopicRoute) },
-                onPlayTopicClick = { topicId -> navigator.navigate(QuizPlayRoute(topicId)) },
-                onRetryLatestAttemptClick = { topicId -> navigator.navigate(QuizPlayRoute(topicId)) },
+                onPlayTopicClick = { topicId -> navigator.navigate(QuizPlayRoute(QuizSource.Topic(topicId))) },
+                onRetryLatestAttemptClick = { topicId -> navigator.navigate(QuizPlayRoute(QuizSource.Topic(topicId ?: -1))) },
                 onAttemptCardClick = { attemptId -> navigator.navigate(AttemptDetailsRoute(attemptId)) }
             )
         }
@@ -78,8 +78,11 @@ fun AppNavigation(
             val viewModel: QuizOverviewViewModel = hiltViewModel()
             MainQuizScreen(
                 viewModel = viewModel,
-                onNavigateToQuizPlayScreen = { topicId ->
-                    navigator.navigate(QuizPlayRoute(topicId))
+                onNavigateToQuizPlayScreen = { quizSource ->
+                    when (quizSource) {
+                        is QuizSource.CustomQuiz -> {  }
+                        is QuizSource.Topic -> { navigator.navigate(QuizPlayRoute(QuizSource.Topic(quizSource.topicId))) }
+                    }
                 },
                 onNavigateToNewTopicDialog = {
                     navigator.navigate(NewTopicRoute)
@@ -113,7 +116,7 @@ fun AppNavigation(
 
         entry<QuizPlayRoute> { route ->
             val viewModel = hiltViewModel<QuizPlayViewModel, QuizPlayViewModel.Factory>(
-                creationCallback = { factory -> factory.create(route.topicId) }
+                creationCallback = { factory -> factory.create(route.quizSource) }
             )
             QuizPlayScreen(
                 viewModel = viewModel,

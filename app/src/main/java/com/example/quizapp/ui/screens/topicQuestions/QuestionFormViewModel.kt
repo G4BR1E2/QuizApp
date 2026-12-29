@@ -165,7 +165,7 @@ class QuestionFormViewModel @AssistedInject constructor(
         }
 
         val question = Question(
-            id = currentState.questionId ?: 0,
+            questionId = currentState.questionId ?: 0,
             topicId = currentState.topicId ?: -1,
             questionText = questionText,
             type = currentState.selectedQuestionType,

@@ -95,26 +95,6 @@ import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.ui.components.ConfirmDialog
 import kotlinx.parcelize.Parcelize
 
-@Parcelize
-data class QuestionFilters(
-    val selectedQuestionTypes: Set<QuestionType> = emptySet()
-) : Parcelable {
-    val hasFilters: Boolean get() = selectedQuestionTypes.isNotEmpty()
-}
-
-fun List<Question>.applyQuestionFilters(filters: QuestionFilters): List<Question> {
-    return if (filters.hasFilters) this.filter {
-        it.type in filters.selectedQuestionTypes
-    } else this
-}
-
-enum class QuestionSortOption(val text: String) {
-    ASC("Ascending (A-Z)"),
-    DESC("Descending (Z-A)"),
-    CREATION_DATE_LATEST_FIRST("Creation latest first"),
-    CREATION_DATE_OLDEST_FIRST("Creation oldest first")
-}
-
 @Composable
 fun TopicQuestionsScreen(
     viewModel: TopicQuestionsViewModel,
@@ -484,7 +464,7 @@ fun QuestionList(
         if (isEditMode) { BottomAppBarDefaults.FlexibleBottomAppBarHeight + 12.dp } else 90.dp
     )
 
-    LaunchedEffect(questions.maxOfOrNull { it.id }, sortOption) {
+    LaunchedEffect(questions.maxOfOrNull { it.questionId }, sortOption) {
         listState.animateScrollToItem(0)
     }
 
@@ -494,16 +474,16 @@ fun QuestionList(
         contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding, start = 12.dp, end = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        items(questions, key = { it.id }) { question ->
+        items(questions, key = { it.questionId }) { question ->
             QuestionCard(
                 modifier = Modifier.animateItem(),
                 question = question,
-                onEditClick = { onEditQuestionClick(question.id) },
+                onEditClick = { onEditQuestionClick(question.questionId) },
                 onDeleteClick = { onDeleteQuestionClick(question) },
-                onLongClick = { onLongQuestionClick(question.id) },
+                onLongClick = { onLongQuestionClick(question.questionId) },
                 isEditMode = isEditMode,
-                isChecked = question.id in selectedQuestionIds,
-                onCheckChanged = { onCheckedChanged(question.id) }
+                isChecked = question.questionId in selectedQuestionIds,
+                onCheckChanged = { onCheckedChanged(question.questionId) }
             )
         }
     }

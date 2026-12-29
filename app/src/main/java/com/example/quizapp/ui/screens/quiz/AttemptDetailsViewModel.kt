@@ -12,8 +12,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -21,19 +19,12 @@ import kotlinx.coroutines.flow.stateIn
 class AttemptDetailsViewModel @AssistedInject constructor(
     @Assisted private val attemptId: Int,
     private val attemptRepository: AttemptRepository,
-    private val topicRepository: TopicRepository
 ) : ViewModel() {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<AttemptDetailsUiState> =
-        attemptRepository.getAttemptById(attemptId).flatMapLatest { attempt ->
-            if (attempt == null) {
-                flowOf(AttemptDetailsUiState(attempt = null, topicName = null))
-            } else {
-                topicRepository.getTopicById(attempt.topicId).map { topic ->
-                    AttemptDetailsUiState(attempt = attempt, topicName = topic?.name)
-                }
-            }
+        attemptRepository.getAttemptWithTitleById(attemptId).map { item ->
+            AttemptDetailsUiState(attempt = item?.attempt, title = item?.title)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -48,5 +39,5 @@ class AttemptDetailsViewModel @AssistedInject constructor(
 
 data class AttemptDetailsUiState(
     val attempt: Attempt? = null,
-    val topicName: String? = null
+    val title: String? = null
 )

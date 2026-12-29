@@ -26,12 +26,20 @@ data class QuestionAttempt(
 }
 
 @Entity(
-    foreignKeys = [ForeignKey(
-        entity = Topic::class,
-        parentColumns = ["id"],
-        childColumns = ["topicId"],
-        onDelete = ForeignKey.CASCADE
-    )]
+    foreignKeys = [
+        ForeignKey(
+            entity = Topic::class,
+            parentColumns = ["topicId"],
+            childColumns = ["topicId"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = CustomQuiz::class,
+            parentColumns = ["customQuizId"],
+            childColumns = ["customQuizId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ]
 )
 data class Attempt(
     @PrimaryKey(autoGenerate = true)
@@ -41,6 +49,7 @@ data class Attempt(
     val totalQuestions: Int,
     val start: Long,
     val end: Long,
-    val topicId: Int,
+    val topicId: Int? = null,
+    val customQuizId: Int? = null,
     val questionAttempts: List<QuestionAttempt>
 )

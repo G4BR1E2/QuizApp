@@ -9,14 +9,14 @@ import kotlinx.serialization.Serializable
 @Entity(
     foreignKeys = [ForeignKey(
         entity = Topic::class,
-        parentColumns = ["id"],
+        parentColumns = ["topicId"],
         childColumns = ["topicId"],
         onDelete = ForeignKey.CASCADE
     )]
 )
 data class Question(
     @PrimaryKey(autoGenerate = true)
-    val id: Int = 0,
+    val questionId: Int = 0,
     val topicId: Int,
     val questionText: String,
     val type: QuestionType,

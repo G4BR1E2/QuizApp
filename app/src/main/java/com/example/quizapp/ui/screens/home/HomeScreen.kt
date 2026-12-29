@@ -44,7 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.quizapp.data.model.Attempt
+import com.example.quizapp.data.database.dao.AttemptWithTitle
 import com.example.quizapp.data.model.Topic
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -56,7 +56,7 @@ fun HomeScreen(
     bottomBar: @Composable () -> Unit,
     onAddTopicClick: () -> Unit,
     onPlayTopicClick: (Int) -> Unit,
-    onRetryLatestAttemptClick: (Int) -> Unit,
+    onRetryLatestAttemptClick: (Int?) -> Unit,
     onAttemptCardClick: (Int) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,7 +80,7 @@ fun HomeScreen(
         ) {
             item {
                 RecommendedQuizCard(
-                    topic = uiState.recommendedTopic,
+                    topic = uiState.recommendedQuiz,
                     onPlayTopicClick = { topicId -> onPlayTopicClick(topicId) },
                     onAddTopicClick = onAddTopicClick
                 )
@@ -95,11 +95,10 @@ fun HomeScreen(
             }
 
             item {
-                val latestAttempt = uiState.latestAttempt
+                val latestAttempt = uiState.latestAttemptWithTitle
                 if (latestAttempt != null) {
                     LatestAttemptCard(
-                        attempt = latestAttempt,
-                        topicName = uiState.latestAttemptTopicName ?: "",
+                        attemptWithTitle = latestAttempt,
                         onClick = { attemptId -> onAttemptCardClick(attemptId) },
                         onRetryClick = { topicId -> onRetryLatestAttemptClick(topicId) }
                     )
@@ -150,12 +149,11 @@ fun StatCard(
 @Composable
 fun LatestAttemptCard(
     modifier: Modifier = Modifier,
-    attempt: Attempt,
-    topicName: String,
+    attemptWithTitle: AttemptWithTitle,
     onClick: (Int) -> Unit,
-    onRetryClick: (Int) -> Unit
+    onRetryClick: (Int?) -> Unit
 ) {
-    val scorePercentage = (attempt.score.toFloat() / attempt.totalQuestions.toFloat()) * 100
+    val scorePercentage = (attemptWithTitle.attempt.score.toFloat() / attemptWithTitle.attempt.totalQuestions.toFloat()) * 100
 
     val scoreColor = when {
         scorePercentage >= 80f -> Color(0xff62a865)
@@ -165,7 +163,7 @@ fun LatestAttemptCard(
 
     Card(
         modifier = modifier,
-        onClick = { onClick(attempt.id) }
+        onClick = { onClick(attemptWithTitle.attempt.id) }
     ) {
         Box() {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -179,7 +177,7 @@ fun LatestAttemptCard(
                         style = MaterialTheme.typography.titleLargeEmphasized
                     )
 
-                    Button(onClick = { onRetryClick(attempt.topicId) }) {
+                    Button(onClick = { onRetryClick(attemptWithTitle.attempt.topicId) }) {
                         Text(text = "Retry")
                     }
                 }
@@ -196,7 +194,7 @@ fun LatestAttemptCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = topicName,
+                        text = attemptWithTitle.title,
                         style = MaterialTheme.typography.titleLarge
                     )
 
@@ -217,11 +215,11 @@ fun LatestAttemptCard(
                 }
 
                 Text(
-                    text = "Score: ${attempt.score}/${attempt.totalQuestions}"
+                    text = "Score: ${attemptWithTitle.attempt.score}/${attemptWithTitle.attempt.totalQuestions}"
                 )
 
                 Text(
-                    text = "Total time: ${(attempt.end - attempt.start).milliseconds.inWholeSeconds}s"
+                    text = "Total time: ${(attemptWithTitle.attempt.end - attemptWithTitle.attempt.start).milliseconds.inWholeSeconds}s"
                 )
             }
 
@@ -254,7 +252,7 @@ fun ProgressSummaryStrip(
         item {
             StatCard(
                 text = "Average score percent",
-                stat = "${averageScorePercent*100}%"
+                stat = "$averageScorePercent%"
             )
         }
         item {
@@ -330,7 +328,7 @@ fun RecommendedQuizCard(
 
                 Button(
                     modifier = Modifier.align(Alignment.End),
-                    onClick = { onPlayTopicClick(topic.id) }
+                    onClick = { onPlayTopicClick(topic.topicId) }
                 ) {
                     Text("Play Now")
                 }

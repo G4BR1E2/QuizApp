@@ -2,12 +2,13 @@ package com.example.quizapp.data.repository
 
 import com.example.quizapp.data.database.dao.QuestionDao
 import com.example.quizapp.data.model.Question
+import com.example.quizapp.ui.screens.topicQuestions.QuestionSortOption
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 interface QuestionRepository {
     fun getAllQuestions(): Flow<List<Question>>
-    fun getQuestionsForTopic(topicId: Int): Flow<List<Question>>
+    fun getQuestionsForTopic(topicId: Int, sortOption: QuestionSortOption = QuestionSortOption.LATEST_FIRST): Flow<List<Question>>
     fun getQuestionById(id: Int): Flow<Question?>
     suspend fun insertQuestion(question: Question)
     suspend fun updateQuestion(question: Question)
@@ -20,7 +21,10 @@ class DefaultQuestionRepository @Inject constructor(
 ) : QuestionRepository {
     override fun getAllQuestions(): Flow<List<Question>> = questionDao.getAllQuestions()
 
-    override fun getQuestionsForTopic(topicId: Int): Flow<List<Question>> = questionDao.getQuestionsForTopic(topicId)
+    override fun getQuestionsForTopic(
+        topicId: Int,
+        sortOption: QuestionSortOption
+    ): Flow<List<Question>> = questionDao.getQuestionsForTopic(topicId, sortOption)
 
     override fun getQuestionById(id: Int): Flow<Question?> = questionDao.getQuestionById(id)
 

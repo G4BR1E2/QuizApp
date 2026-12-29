@@ -2,7 +2,7 @@ package com.example.quizapp.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.quizapp.data.model.Attempt
+import com.example.quizapp.data.database.dao.AttemptWithTitle
 import com.example.quizapp.data.model.Topic
 import com.example.quizapp.data.repository.AttemptRepository
 import com.example.quizapp.data.repository.TopicRepository
@@ -21,36 +21,24 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> = combine(
-        topicRepository.getTopicsWithQuestionCount(),
-        attemptRepository.getAllAttempts()
-    ) { topicsWithQuestionsCount, attempts ->
+        topicRepository.getTopicsWithStats(),
+        attemptRepository.getAttemptStats(),
+        attemptRepository.getAllAttemptStartTimes(),
+        attemptRepository.getLatestAttemptWithTitle()
+    ) { topicsWithStats, stats, startTimes, latestAttemptWithTitle ->
 
-        val recTopic = topicsWithQuestionsCount.firstOrNull { item ->
-                        item.questionCount > 0 &&
-                        attempts.count { it.topicId == item.topic.id } == 0
-        }?.topic ?: topicsWithQuestionsCount.filter { it.questionCount > 0 }.randomOrNull()?.topic
-        val quizzesCompleted = attempts.count()
-        val totalQuestions = attempts.sumOf { it.totalQuestions }
-        val averageScorePercent =
-            if (totalQuestions > 0) {
-                attempts.sumOf { it.score }.toFloat() / attempts.sumOf { it.totalQuestions }.toFloat()
-            } else 0f
-
-        val streakDays = attempts.map { it.start }.getLongestStreakDays()
-
-        val latestAttempt = attempts.maxByOrNull { it.id }
-        val latestAttemptTopicName = topicsWithQuestionsCount.find {
-            it.topic.id == latestAttempt?.topicId
-        }?.topic?.name
+        val recQuiz = topicsWithStats.firstOrNull { item ->
+                    item.questionCount > 0 &&
+                    item.attemptCount == 0
+        }?.topic ?: topicsWithStats.filter { it.questionCount > 0 }.randomOrNull()?.topic
 
         HomeUiState(
-            recommendedTopic = recTopic,
-            topicsCount = topicsWithQuestionsCount.count(),
-            quizzesCompleted = quizzesCompleted,
-            averageScorePercent = averageScorePercent,
-            streakDays = streakDays,
-            latestAttempt = latestAttempt,
-            latestAttemptTopicName = latestAttemptTopicName
+            recommendedQuiz = recQuiz,
+            topicsCount = topicsWithStats.count(),
+            quizzesCompleted = stats.quizzesCompleted,
+            averageScorePercent = stats.averageScorePercent,
+            streakDays = startTimes.getLongestStreakDays(),
+            latestAttemptWithTitle = latestAttemptWithTitle,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -60,11 +48,10 @@ class HomeViewModel @Inject constructor(
 }
 
 data class HomeUiState(
-    val recommendedTopic: Topic? = null,
+    val recommendedQuiz: Topic? = null,
     val topicsCount: Int = 0,
     val quizzesCompleted: Int = 0,
     val averageScorePercent: Float = 0.0f,
     val streakDays: Int = 0,
-    val latestAttempt: Attempt? = null,
-    val latestAttemptTopicName: String? = null
+    val latestAttemptWithTitle: AttemptWithTitle? = null,
 )

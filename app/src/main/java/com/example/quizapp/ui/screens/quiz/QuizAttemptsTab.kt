@@ -92,7 +92,7 @@ data class AttemptFilters(
     val dateTo: Long? = null,
     val minTotalTime: Int? = null,
     val maxTotalTime: Int? = null,
-    val selectedTopicIds: Set<Int> = emptySet()
+    val selectedQuizKeys: Set<String> = emptySet()
 ) : Parcelable {
     val hasFilters: Boolean get() =
                 minScorePercent != null ||
@@ -101,14 +101,14 @@ data class AttemptFilters(
                 dateTo != null ||
                 minTotalTime != null ||
                 maxTotalTime != null ||
-                selectedTopicIds.isNotEmpty()
+                selectedQuizKeys.isNotEmpty()
 
     val filtersCount: Int get() {
         var count = 0
         if (minScorePercent != null || maxScorePercent != null) { count++ }
         if (dateFrom != null || dateTo != null) { count++ }
         if (minTotalTime != null || maxTotalTime != null) { count++ }
-        if (selectedTopicIds.isNotEmpty()) { count++ }
+        if (selectedQuizKeys.isNotEmpty()) { count++ }
         return count
     }
 }
@@ -117,6 +117,11 @@ fun List<Attempt>.applyFilters(filters: AttemptFilters): List<Attempt> {
     return this.filter { attempt ->
         val scorePercent = (attempt.score.toFloat() / attempt.totalQuestions * 100).roundToInt()
         val totalTimeSeconds = (attempt.end - attempt.start).milliseconds.inWholeSeconds
+        val attemptKey = when {
+            attempt.topicId != null -> "topic_${attempt.topicId}"
+            attempt.customQuizId != null -> "custom_${attempt.customQuizId}"
+            else -> null
+        }
 
         val matchesMinScore = filters.minScorePercent == null || scorePercent >= filters.minScorePercent
         val matchesMaxScore = filters.maxScorePercent == null || scorePercent <= filters.maxScorePercent
@@ -124,9 +129,20 @@ fun List<Attempt>.applyFilters(filters: AttemptFilters): List<Attempt> {
         val matchesDateTo = filters.dateTo == null || attempt.start <= filters.dateTo
         val matchesMinTotalTime = filters.minTotalTime == null || totalTimeSeconds >= filters.minTotalTime
         val matchesMaxTotalTime = filters.maxTotalTime == null || totalTimeSeconds <= filters.maxTotalTime
-        val matchesTopic = filters.selectedTopicIds.isEmpty() || attempt.topicId in filters.selectedTopicIds
+        val matchesQuiz = filters.selectedQuizKeys.isEmpty() || attemptKey in filters.selectedQuizKeys
 
-        matchesMinScore && matchesMaxScore && matchesDateFrom && matchesDateTo && matchesMinTotalTime && matchesMaxTotalTime && matchesTopic
+        matchesMinScore && matchesMaxScore && matchesDateFrom && matchesDateTo && matchesMinTotalTime && matchesMaxTotalTime && matchesQuiz
+    }
+}
+
+fun List<Attempt>.applySortOption(sortOption: AttemptSortOption): List<Attempt> {
+    return when (sortOption) {
+        AttemptSortOption.SCORE_ASC -> this.sortedBy { it.score.toFloat() / it.totalQuestions.toFloat() }
+        AttemptSortOption.SCORE_DESC -> this.sortedByDescending { it.score.toFloat() / it.totalQuestions.toFloat() }
+        AttemptSortOption.START_TIME_ASC -> this.sortedBy { it.start }
+        AttemptSortOption.START_TIME_DESC -> this.sortedByDescending { it.start }
+        AttemptSortOption.TOTAL_TIME_ASC -> this.sortedBy { it.end - it.start }
+        AttemptSortOption.TOTAL_TIME_DESC -> this.sortedByDescending { it.end - it.start }
     }
 }
 
@@ -149,6 +165,7 @@ enum class DateSelection {
 @Composable
 fun QuizAttemptsTab(
     modifier: Modifier = Modifier,
+    quizzes: List<QuizItem>,
     attempts: List<Attempt>,
     attemptsCount: Int,
     topics: List<Topic>,
@@ -191,10 +208,17 @@ fun QuizAttemptsTab(
             }
 
             items(attempts, key = { it.id }) { attempt ->
+                val attemptKey = when {
+                    attempt.topicId != null -> "topic_${attempt.topicId}"
+                    attempt.customQuizId != null -> "custom_${attempt.customQuizId}"
+                    else -> null
+                }
+                val quizTitle = quizzes.find { it.key == attemptKey }?.title ?: "Unknown quiz"
+
                 AttemptCard(
                     modifier = Modifier.animateItem(),
                     attempt = attempt,
-                    topicName = topics.find { it.id == attempt.topicId }?.name ?: "Unknown topic",
+                    title = quizTitle,
                     onDetailsClick = { onAttemptDetailsClick(attempt.id) }
                 )
             }
@@ -214,7 +238,7 @@ fun QuizAttemptsTab(
     if (isOpenFiltersBottomSheet) {
         AttemptFiltersBottomSheet(
             filters = filters,
-            topics = topics,
+            quizzes = quizzes,
             onApplyFilters = {
                 filters -> onAttemptsFilter(filters)
             },
@@ -301,7 +325,7 @@ fun ModalDatePicker(
 @Composable
 fun AttemptFiltersBottomSheet(
     filters: AttemptFilters,
-    topics: List<Topic>,
+    quizzes: List<QuizItem>,
     onApplyFilters: (AttemptFilters) -> Unit,
     onDismissRequest: () -> Unit,
     earliestAttemptDate: Long? = null,
@@ -343,11 +367,11 @@ fun AttemptFiltersBottomSheet(
     var isOpenDatePickerFrom by rememberSaveable { mutableStateOf(false) }
     var isOpenDatePickerTo by rememberSaveable { mutableStateOf(false) }
 
-    val selectAllTopicsCheckboxState = rememberSaveable(selectedFilters.selectedTopicIds, topics) {
+    val selectAllTopicsCheckboxState = rememberSaveable(selectedFilters.selectedQuizKeys, quizzes) {
         when {
-            topics.isEmpty() -> ToggleableState.Off
-            selectedFilters.selectedTopicIds.count() == topics.count() -> ToggleableState.On
-            selectedFilters.selectedTopicIds.isEmpty() -> ToggleableState.Off
+            quizzes.isEmpty() -> ToggleableState.Off
+            selectedFilters.selectedQuizKeys.count() == quizzes.count() -> ToggleableState.On
+            selectedFilters.selectedQuizKeys.isEmpty() -> ToggleableState.Off
             else -> ToggleableState.Indeterminate
         }
     }
@@ -548,9 +572,9 @@ fun AttemptFiltersBottomSheet(
                     modifier = Modifier.fillMaxWidth().clickable(
                         onClick = {
                             selectedFilters = when (selectAllTopicsCheckboxState) {
-                                ToggleableState.Off -> selectedFilters.copy(selectedTopicIds = topics.map { it.id }.toSet())
-                                ToggleableState.On -> selectedFilters.copy(selectedTopicIds = emptySet())
-                                ToggleableState.Indeterminate -> selectedFilters.copy(selectedTopicIds = topics.map { it.id }.toSet())
+                                ToggleableState.Off -> selectedFilters.copy(selectedQuizKeys = quizzes.map { it.key }.toSet())
+                                ToggleableState.On -> selectedFilters.copy(selectedQuizKeys = emptySet())
+                                ToggleableState.Indeterminate -> selectedFilters.copy(selectedQuizKeys = quizzes.map { it.key }.toSet())
                             }
                         }
                     ),
@@ -561,9 +585,9 @@ fun AttemptFiltersBottomSheet(
                         state = selectAllTopicsCheckboxState,
                         onClick = {
                             selectedFilters = when (selectAllTopicsCheckboxState) {
-                                ToggleableState.Off -> selectedFilters.copy(selectedTopicIds = topics.map { it.id }.toSet())
-                                ToggleableState.On -> selectedFilters.copy(selectedTopicIds = emptySet())
-                                ToggleableState.Indeterminate -> selectedFilters.copy(selectedTopicIds = topics.map { it.id }.toSet())
+                                ToggleableState.Off -> selectedFilters.copy(selectedQuizKeys = quizzes.map { it.key }.toSet())
+                                ToggleableState.On -> selectedFilters.copy(selectedQuizKeys = emptySet())
+                                ToggleableState.Indeterminate -> selectedFilters.copy(selectedQuizKeys = quizzes.map { it.key }.toSet())
                             }
                         }
                     )
@@ -575,16 +599,16 @@ fun AttemptFiltersBottomSheet(
                     modifier = Modifier
                         .padding(start = 12.dp)
                 ) {
-                    topics.forEach { topic ->
-                        val isSelected = selectedFilters.selectedTopicIds.contains(topic.id)
+                    quizzes.forEach { quiz ->
+                        val isSelected = quiz.key in selectedFilters.selectedQuizKeys
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable(
                                 onClick = {
                                     selectedFilters = if (isSelected) selectedFilters.copy(
-                                        selectedTopicIds = selectedFilters.selectedTopicIds.minus(topic.id)
+                                        selectedQuizKeys = selectedFilters.selectedQuizKeys.minus(quiz.key)
                                     )
                                     else selectedFilters.copy(
-                                        selectedTopicIds = selectedFilters.selectedTopicIds.plus(topic.id)
+                                        selectedQuizKeys = selectedFilters.selectedQuizKeys.plus(quiz.key)
                                     )
                                 }
                             ),
@@ -595,15 +619,15 @@ fun AttemptFiltersBottomSheet(
                                 checked = isSelected,
                                 onCheckedChange = {
                                     selectedFilters = if (isSelected) selectedFilters.copy(
-                                        selectedTopicIds = selectedFilters.selectedTopicIds.minus(topic.id)
+                                        selectedQuizKeys = selectedFilters.selectedQuizKeys.minus(quiz.key)
                                     )
                                     else selectedFilters.copy(
-                                        selectedTopicIds = selectedFilters.selectedTopicIds.plus(topic.id)
+                                        selectedQuizKeys = selectedFilters.selectedQuizKeys.plus(quiz.key)
                                     )
                                 }
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = topic.name)
+                            Text(text = quiz.key)
                         }
                     }
                 }
@@ -790,7 +814,7 @@ fun AttemptSortAndFilterRow(
 fun AttemptCard(
     modifier: Modifier = Modifier,
     attempt: Attempt,
-    topicName: String,
+    title: String,
     onDetailsClick: () -> Unit
 ) {
     val scorePercentage: Float = attempt.score.toFloat()/attempt.totalQuestions.toFloat() * 100
@@ -824,7 +848,7 @@ fun AttemptCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         modifier = Modifier,
-                        text = "$topicName topic",
+                        text = "$title quiz",
                         style = MaterialTheme.typography.titleLarge
                     )
                 }
