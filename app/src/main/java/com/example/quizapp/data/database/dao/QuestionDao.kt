@@ -6,7 +6,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import com.example.quizapp.data.model.Question
-import com.example.quizapp.ui.screens.topicQuestions.QuestionSortOption
+import com.example.quizapp.ui.screens.questions.QuestionSortOption
 import kotlinx.coroutines.flow.Flow
 
 @Dao

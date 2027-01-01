@@ -8,7 +8,14 @@ import androidx.room.Junction
 import androidx.room.PrimaryKey
 import androidx.room.Relation
 import kotlinx.serialization.Serializable
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
+enum class TimeLimitMode(val label: String) {
+    NONE("No time limit"),
+    WHOLE_QUIZ("Total quiz time"),
+    PER_QUESTION("Time per question")
+}
 
 data class CustomQuizWithQuestions(
     @Embedded
@@ -48,8 +55,12 @@ data class CustomQuizQuestionCrossRef(
 data class QuizOptions(
     val shuffleQuestions: Boolean = false,
     val shuffleOptions: Boolean = false,
-    val timeLimitSeconds: Int? = null
-)
+    val timeLimitMode: TimeLimitMode = TimeLimitMode.NONE,
+    val timeLimitSeconds: Int? = null,
+    val allowBackNavigation: Boolean = true
+) {
+    val timeLimit: Duration? get() = timeLimitSeconds?.seconds
+}
 
 @Entity
 data class CustomQuiz(

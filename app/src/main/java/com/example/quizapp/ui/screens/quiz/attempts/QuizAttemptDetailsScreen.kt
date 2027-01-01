@@ -1,4 +1,4 @@
-package com.example.quizapp.ui.screens.quiz
+package com.example.quizapp.ui.screens.quiz.attempts
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -60,6 +60,7 @@ import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionAttempt
 import com.example.quizapp.data.model.QuestionType
+import com.example.quizapp.ui.screens.quiz.attempts.components.AttemptDetailsSummary
 
 
 enum class DisplayAxis(val text: String) {

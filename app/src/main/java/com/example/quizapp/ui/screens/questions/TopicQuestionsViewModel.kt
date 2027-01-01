@@ -1,4 +1,4 @@
-package com.example.quizapp.ui.screens.topicQuestions
+package com.example.quizapp.ui.screens.questions
 
 import android.os.Parcelable
 import androidx.compose.ui.state.ToggleableState

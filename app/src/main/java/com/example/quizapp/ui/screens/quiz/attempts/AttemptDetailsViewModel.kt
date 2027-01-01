@@ -1,10 +1,9 @@
-package com.example.quizapp.ui.screens.quiz
+package com.example.quizapp.ui.screens.quiz.attempts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.repository.AttemptRepository
-import com.example.quizapp.data.repository.TopicRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject

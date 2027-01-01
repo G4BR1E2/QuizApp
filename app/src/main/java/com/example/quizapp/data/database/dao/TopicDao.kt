@@ -8,7 +8,6 @@ import androidx.room.Query
 import androidx.room.Update
 import com.example.quizapp.data.model.Topic
 import com.example.quizapp.data.model.TopicWithQuestionCount
-import com.example.quizapp.ui.screens.quiz.AttemptSortOption
 import com.example.quizapp.ui.screens.topics.TopicSortOption
 import kotlinx.coroutines.flow.Flow
 
@@ -55,8 +54,8 @@ interface TopicDao {
             COUNT(DISTINCT Question.questionId) AS questionCount,
             ROUND(MAX(CAST(Attempt.score AS FLOAT) / Attempt.totalQuestions * 100), 0) AS bestAttemptPercent
         FROM Topic 
-        INNER JOIN Question ON Topic.topicId = Question.topicId
-        INNER JOIN Attempt ON Topic.topicId = Attempt.topicId
+        LEFT JOIN Question ON Topic.topicId = Question.topicId
+        LEFT JOIN Attempt ON Topic.topicId = Attempt.topicId
         GROUP BY Topic.topicId
         """
     )

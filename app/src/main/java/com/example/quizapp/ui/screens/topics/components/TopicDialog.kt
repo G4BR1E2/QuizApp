@@ -1,4 +1,4 @@
-package com.example.quizapp.ui.screens.topics
+package com.example.quizapp.ui.screens.topics.components
 
 import android.os.Parcelable
 import androidx.compose.foundation.layout.Arrangement

@@ -1,4 +1,4 @@
-package com.example.quizapp.ui.screens.quiz
+package com.example.quizapp.ui.screens.quiz.main
 
 import android.os.Parcelable
 import androidx.compose.animation.core.animateFloatAsState
@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.data.model.Attempt
 import com.example.quizapp.data.model.Topic
+import com.example.quizapp.ui.screens.quiz.attempts.components.AttemptDetailsSummary
 import com.example.quizapp.utils.AttemptSelectableDates
 import com.example.quizapp.utils.getDateDaysAgoMillis
 import com.example.quizapp.utils.toFormattedDate

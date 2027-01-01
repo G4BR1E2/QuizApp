@@ -2,7 +2,7 @@ package com.example.quizapp.data.repository
 
 import com.example.quizapp.data.database.dao.QuestionDao
 import com.example.quizapp.data.model.Question
-import com.example.quizapp.ui.screens.topicQuestions.QuestionSortOption
+import com.example.quizapp.ui.screens.questions.QuestionSortOption
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 

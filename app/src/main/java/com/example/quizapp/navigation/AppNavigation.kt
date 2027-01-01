@@ -14,16 +14,18 @@ import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.example.quizapp.ui.screens.home.HomeScreen
 import com.example.quizapp.ui.screens.home.HomeViewModel
-import com.example.quizapp.ui.screens.quiz.AttemptDetailsViewModel
-import com.example.quizapp.ui.screens.quiz.MainQuizScreen
-import com.example.quizapp.ui.screens.quiz.QuizAttemptsDetailsScreen
-import com.example.quizapp.ui.screens.quiz.QuizOverviewViewModel
-import com.example.quizapp.ui.screens.quiz.QuizPlayScreen
-import com.example.quizapp.ui.screens.quiz.QuizPlayViewModel
-import com.example.quizapp.ui.screens.topicQuestions.QuestionFormViewModel
-import com.example.quizapp.ui.screens.topicQuestions.TopicQuestionForm
-import com.example.quizapp.ui.screens.topicQuestions.TopicQuestionsScreen
-import com.example.quizapp.ui.screens.topicQuestions.TopicQuestionsViewModel
+import com.example.quizapp.ui.screens.questions.QuestionFormViewModel
+import com.example.quizapp.ui.screens.questions.TopicQuestionForm
+import com.example.quizapp.ui.screens.questions.TopicQuestionsScreen
+import com.example.quizapp.ui.screens.questions.TopicQuestionsViewModel
+import com.example.quizapp.ui.screens.quiz.attempts.AttemptDetailsViewModel
+import com.example.quizapp.ui.screens.quiz.attempts.QuizAttemptsDetailsScreen
+import com.example.quizapp.ui.screens.quiz.custom.CustomQuizForm
+import com.example.quizapp.ui.screens.quiz.custom.CustomQuizFormViewModel
+import com.example.quizapp.ui.screens.quiz.main.MainQuizScreen
+import com.example.quizapp.ui.screens.quiz.main.QuizOverviewViewModel
+import com.example.quizapp.ui.screens.quiz.play.QuizPlayScreen
+import com.example.quizapp.ui.screens.quiz.play.QuizPlayViewModel
 import com.example.quizapp.ui.screens.topics.TopicForm
 import com.example.quizapp.ui.screens.topics.TopicFormViewModel
 import com.example.quizapp.ui.screens.topics.TopicsScreen
@@ -94,6 +96,7 @@ fun AppNavigation(
                 onNavigateToAttemptDetailsScreen = { attemptId ->
                     navigator.navigate(AttemptDetailsRoute(attemptId))
                 },
+                onAddCustomQuiz = { navigator.navigate(NewCustomQuizRoute) },
                 bottomBar = bottomBar
             )
         }
@@ -179,6 +182,14 @@ fun AppNavigation(
             TopicQuestionForm(
                 viewModel = viewModel,
                 onDismiss = { navigator.goBack() }
+            )
+        }
+
+        entry<NewCustomQuizRoute> {
+            val viewModel: CustomQuizFormViewModel = hiltViewModel()
+            CustomQuizForm(
+                viewModel = viewModel,
+                onNavigateBack = { navigator.goBack() }
             )
         }
     }

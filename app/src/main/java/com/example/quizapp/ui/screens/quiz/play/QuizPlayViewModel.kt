@@ -1,4 +1,4 @@
-package com.example.quizapp.ui.screens.quiz
+package com.example.quizapp.ui.screens.quiz.play
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel

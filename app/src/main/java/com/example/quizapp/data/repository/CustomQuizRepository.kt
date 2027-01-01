@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 interface CustomQuizRepository {
-
+    suspend fun deleteCustomQuizById(customQuizId: Int)
     fun getCustomQuizSummaries(): Flow<List<CustomQuizSummary>>
     fun getAllCustomQuizzesWithQuestions(): Flow<List<CustomQuizWithQuestions>>
     fun getCustomQuizWithQuestionsById(customQuizId: Int): Flow<CustomQuizWithQuestions?>
@@ -24,6 +24,7 @@ interface CustomQuizRepository {
 class DefaultCustomQuizRepository @Inject constructor(
     private val customQuizDao: CustomQuizDao
 ) : CustomQuizRepository {
+    override suspend fun deleteCustomQuizById(customQuizId: Int) = customQuizDao.deleteCustomQuizById(customQuizId)
 
     override fun getCustomQuizSummaries(): Flow<List<CustomQuizSummary>> = customQuizDao.getCustomQuizSummaries()
 

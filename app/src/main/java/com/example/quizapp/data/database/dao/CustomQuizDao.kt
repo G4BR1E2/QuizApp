@@ -39,6 +39,9 @@ interface CustomQuizDao {
     @Delete
     suspend fun deleteCustomQuiz(customQuiz: CustomQuiz)
 
+    @Query("DELETE FROM CustomQuiz WHERE CustomQuiz.customQuizId = :customQuizId")
+    suspend fun deleteCustomQuizById(customQuizId: Int)
+
     @Insert
     suspend fun insertCrossRefs(crossRefs: List<CustomQuizQuestionCrossRef>)
 
@@ -47,10 +50,10 @@ interface CustomQuizDao {
 
     @Transaction
     suspend fun insertCustomQuizWithQuestions(customQuiz: CustomQuiz, questionIds: Set<Int>) {
-        insertCustomQuiz(customQuiz)
+        val quizId = insertCustomQuiz(customQuiz).toInt()
         val crossRefs = questionIds.map { questionId ->
             CustomQuizQuestionCrossRef(
-                customQuizId = customQuiz.customQuizId,
+                customQuizId = quizId,
                 questionId = questionId
             )
         }

@@ -1,4 +1,4 @@
-package com.example.quizapp.ui.screens.quiz
+package com.example.quizapp.ui.screens.quiz.play
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement

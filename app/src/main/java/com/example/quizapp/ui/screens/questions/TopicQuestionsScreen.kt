@@ -1,6 +1,5 @@
-package com.example.quizapp.ui.screens.topicQuestions
+package com.example.quizapp.ui.screens.questions
 
-import android.os.Parcelable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -93,7 +92,6 @@ import com.example.quizapp.data.model.Question
 import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.ui.components.ConfirmDialog
-import kotlinx.parcelize.Parcelize
 
 @Composable
 fun TopicQuestionsScreen(

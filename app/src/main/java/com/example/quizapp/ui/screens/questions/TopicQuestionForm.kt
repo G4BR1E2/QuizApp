@@ -1,7 +1,7 @@
-package com.example.quizapp.ui.screens.topicQuestions
+package com.example.quizapp.ui.screens.questions
 
-import android.os.Parcelable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -55,54 +56,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.quizapp.data.model.Question
-import com.example.quizapp.data.model.QuestionAnswer
 import com.example.quizapp.data.model.QuestionType
 import com.example.quizapp.data.model.TRUE_FALSE_OPTIONS
-import kotlinx.parcelize.Parcelize
-
-@Parcelize
-data class InvalidQuestionError(
-    val questionTextError: String? = null,
-    val questionOptionsError: String? = null,
-    val newChoiceError: String? = null,
-    val questionAnswerError: String? = null
-) : Parcelable {
-    val hasError: Boolean get() =
-                questionTextError != null ||
-                questionOptionsError != null ||
-                questionAnswerError != null
-}
-
-fun Question.validate(): InvalidQuestionError {
-    val textError = if (questionText.isBlank()) "Please enter the question text" else null
-
-    return when (type) {
-        QuestionType.FILL_IN -> {
-            val answer = (correctAnswer as QuestionAnswer.Single).answer
-            val answerError = if (answer.isBlank()) "Please enter the question answer" else null
-            InvalidQuestionError(questionTextError = textError, questionAnswerError = answerError)
-        }
-        QuestionType.MULTIPLE_CHOICE -> {
-            val choices = options
-            val optionsError = if (choices.isNullOrEmpty() || choices.count() < 2) "Please enter at least 2 choices" else null
-            val answer = (correctAnswer as QuestionAnswer.Single).answer
-            val answerError = if (answer.isBlank()) "Please select a question answer" else null
-            InvalidQuestionError(questionTextError = textError, questionOptionsError = optionsError, questionAnswerError = answerError)
-        }
-        QuestionType.TRUE_FALSE -> {
-            val answer = (correctAnswer as QuestionAnswer.Single).answer
-            val answerError = if (answer !in TRUE_FALSE_OPTIONS) "Please select True or False" else null
-            InvalidQuestionError(questionTextError = textError, questionAnswerError = answerError)
-        }
-        QuestionType.MULTIPLE_SELECTION -> {
-            val optionsError = if ((options?.size ?: 0) < 2) "Please enter at least 2 choices" else null
-            val answers = (correctAnswer as QuestionAnswer.Multiple).answers
-            val answerError = if (answers.isEmpty()) "Please enter at least one correct answer" else null
-            InvalidQuestionError(questionTextError = textError, questionOptionsError = optionsError, questionAnswerError = answerError)
-        }
-    }
-}
 
 @Composable
 fun TopicQuestionForm(
@@ -117,13 +72,15 @@ fun TopicQuestionForm(
         }
     }
 
-    Scaffold(
-        topBar = {
-
-        }
-    ) { padding ->
+    Scaffold() { padding ->
         if (uiState.isLoading) {
-
+            Box(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+            ) {
+                CircularProgressIndicator()
+            }
         } else {
             TopicQuestionFormContent(
                 modifier = Modifier
@@ -139,9 +96,7 @@ fun TopicQuestionForm(
                 onRemoveChoice = { choice -> viewModel.removeChoice(choice) },
                 onSelectCorrectAnswer = { answer -> viewModel.selectCorrectAnswer(answer) },
                 onToggleCorrectSelection = { choice -> viewModel.toggleCorrectSelection(choice) },
-                onSaveClick = {
-                    viewModel.saveQuestion()
-                },
+                onSaveClick = { viewModel.saveQuestion() },
                 onDismissClick = onDismiss
             )
         }
@@ -275,7 +230,7 @@ fun MultipleSelectionQuestion(
     choices: List<String>,
     selectedAnswers: Set<String>,
     newChoiceState: TextFieldState,
-    errors: InvalidQuestionError,
+    errors: TopicQuestionFormErrors,
     onAddChoice: () -> Unit,
     onRemoveChoice: (String) -> Unit,
     onChoiceAnswerToggle: (String) -> Unit
@@ -307,6 +262,7 @@ fun MultipleSelectionQuestion(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
@@ -351,7 +307,7 @@ fun MultipleSelectionQuestion(
         Text(
             text = choiceError,
             color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodySmall
         )
         Spacer(modifier = Modifier.height(12.dp))
     }
@@ -367,9 +323,7 @@ fun TrueFalseQuestion(
     Text(text = "Correct answer:")
     Spacer(modifier = Modifier.height(8.dp))
 
-    Column(
-        modifier = modifier
-    ) {
+    Column(modifier = modifier) {
         TRUE_FALSE_OPTIONS.forEach { choice ->
             Surface(
                 modifier = Modifier
@@ -405,7 +359,7 @@ fun TrueFalseQuestion(
         Text(
             text = errorText,
             color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodySmall
         )
     }
 }
@@ -460,7 +414,7 @@ fun MultipleChoiceQuestion(
     choices: List<String>,
     newChoiceState: TextFieldState,
     answer: String,
-    errors: InvalidQuestionError,
+    errors: TopicQuestionFormErrors,
     onAddChoice: () -> Unit,
     onRemoveChoice: (String) -> Unit,
     onAnswerMarked: (String) -> Unit
@@ -491,6 +445,7 @@ fun MultipleChoiceQuestion(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -535,7 +490,7 @@ fun MultipleChoiceQuestion(
         Text(
             text = choiceError,
             color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodySmall
         )
         Spacer(modifier = Modifier.height(12.dp))
     }

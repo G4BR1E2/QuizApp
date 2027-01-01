@@ -1,4 +1,4 @@
-package com.example.quizapp.ui.screens.quiz
+package com.example.quizapp.ui.screens.quiz.main
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,7 +19,27 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+fun List<QuizItem>.applyFilters(quizTypeFilter: QuizTypeFilter): List<QuizItem> {
+    return when (quizTypeFilter) {
+        QuizTypeFilter.ALL -> this
+        QuizTypeFilter.TOPIC -> this.filter {
+            when (it) {
+                is QuizItem.CustomQuizItem -> false
+                is QuizItem.TopicQuiz -> true
+            }
+        }
+        QuizTypeFilter.CUSTOM_QUIZ -> this.filter {
+            when (it) {
+                is QuizItem.CustomQuizItem -> true
+                is QuizItem.TopicQuiz -> false
+            }
+        }
+    }
+}
 
 @HiltViewModel
 class QuizOverviewViewModel @Inject constructor(
@@ -29,9 +49,11 @@ class QuizOverviewViewModel @Inject constructor(
     private val customQuizRepository: CustomQuizRepository
 ) : ViewModel() {
 
-    private val selectedTab = MutableStateFlow(QuizTab.CHOOSE_QUIZ_TOPIC)
-    private val attemptFilters = MutableStateFlow(AttemptFilters())
-    private val attemptSortOption = MutableStateFlow(AttemptSortOption.START_TIME_DESC)
+    private data class FilterState(
+        val selectedTab: QuizTab = QuizTab.CHOOSE_QUIZ_TOPIC,
+        val attemptFilters: AttemptFilters = AttemptFilters(),
+        val selectedQuizTypeFilter: QuizTypeFilter = QuizTypeFilter.ALL
+    )
 
     private data class RepositoryData(
         val topicsWithQuestionCount: List<TopicWithQuestionCount>,
@@ -41,13 +63,16 @@ class QuizOverviewViewModel @Inject constructor(
         val dateBounds: AttemptDateBounds
     )
 
+    private val attemptSortOption = MutableStateFlow(AttemptSortOption.START_TIME_DESC)
+    private val filters = MutableStateFlow(FilterState())
+    private val customQuizIdToDelete: MutableStateFlow<Int?> = MutableStateFlow(null)
+
     private val repositoryData = combine(
         topicRepository.getTopicsWithQuestionCount(),
         customQuizRepository.getAllCustomQuizzesWithQuestions(),
         questionRepository.getAllQuestions(),
         attemptRepository.getAllAttempts(),
         attemptRepository.getAttemptDateBounds()
-
     ) { topicsWithCount, customQuizzes, questions, attempts, dateBounds ->
         RepositoryData(
             topicsWithCount,
@@ -87,25 +112,29 @@ class QuizOverviewViewModel @Inject constructor(
 
     val uiState: StateFlow<QuizOverviewUiState> = combine(
         repositoryData,
-        selectedTab,
-        attemptFilters,
         attemptSortOption,
-        quizzes
-    ) { repoData, tab, filters, sortOpt, quizzes ->
+        quizzes,
+        filters,
+        customQuizIdToDelete
+    ) { repoData, sortOpt, quizzes, filters, quizToDelete ->
 
-        val filteredAndSortedAttempts = repoData.allAttempts.applyFilters(filters).applySortOption(sortOpt)
+        val filteredAndSortedAttempts = repoData.allAttempts.applyFilters(filters.attemptFilters).applySortOption(sortOpt)
+        val filteredQuizzes = quizzes.applyFilters(filters.selectedQuizTypeFilter)
 
         QuizOverviewUiState(
-            selectedTab = tab,
+            selectedTab = filters.selectedTab,
             topics = repoData.topicsWithQuestionCount.map { it.topic },
-            quizzes = quizzes,
+            quizzes = filteredQuizzes,
+            quizzesCount = quizzes.count(),
             questions = repoData.questions,
             allAttempts = repoData.allAttempts,
             filteredAttempts = filteredAndSortedAttempts,
-            attemptFilters = filters,
+            attemptFilters = filters.attemptFilters,
             attemptSortOption = sortOpt,
             earliestAttemptDate = repoData.dateBounds.minDate,
-            latestAttemptDate = repoData.dateBounds.maxDate
+            latestAttemptDate = repoData.dateBounds.maxDate,
+            selectedQuizFilter = filters.selectedQuizTypeFilter,
+            customQuizIdToDelete = quizToDelete
         )
     }.stateIn(
         scope = viewModelScope,
@@ -113,22 +142,43 @@ class QuizOverviewViewModel @Inject constructor(
         initialValue = QuizOverviewUiState()
     )
 
-    fun selectTab(tab: QuizTab) {
-        selectedTab.value = tab
+    fun updateQuizFilters(quizTypeFilter: QuizTypeFilter) {
+        filters.update { it.copy(selectedQuizTypeFilter = quizTypeFilter) }
     }
 
-    fun updateFilters(updatedFilters: AttemptFilters) {
-        attemptFilters.value = updatedFilters
+    fun selectTab(tab: QuizTab) {
+        filters.update { it.copy(selectedTab = tab) }
+    }
+
+    fun updateAttemptFilters(updatedFilters: AttemptFilters) {
+        filters.update { it.copy(attemptFilters = updatedFilters) }
     }
 
     fun selectSortOption(sortOption: AttemptSortOption) {
         attemptSortOption.value = sortOption
+    }
+
+    fun confirmSingleDelete() {
+        val customQuizId = customQuizIdToDelete.value ?: return
+        viewModelScope.launch {
+            customQuizRepository.deleteCustomQuizById(customQuizId)
+        }
+        customQuizIdToDelete.value = null
+    }
+
+    fun requestSingleDelete(customQuizId: Int) {
+        customQuizIdToDelete.value = customQuizId
+    }
+
+    fun dismissSingleDelete() {
+        customQuizIdToDelete.value = null
     }
 }
 
 data class QuizOverviewUiState(
     val selectedTab: QuizTab = QuizTab.CHOOSE_QUIZ_TOPIC,
     val quizzes: List<QuizItem> = emptyList(),
+    val quizzesCount: Int = 0,
     val topics: List<Topic> = emptyList(),
     val questions: List<Question> = emptyList(),
     val allAttempts: List<Attempt> = emptyList(),
@@ -136,7 +186,9 @@ data class QuizOverviewUiState(
     val attemptFilters: AttemptFilters = AttemptFilters(),
     val attemptSortOption: AttemptSortOption = AttemptSortOption.START_TIME_DESC,
     val earliestAttemptDate: Long? = null,
-    val latestAttemptDate: Long? = null
+    val latestAttemptDate: Long? = null,
+    val selectedQuizFilter: QuizTypeFilter = QuizTypeFilter.ALL,
+    val customQuizIdToDelete: Int? = null
 )
 
 sealed interface QuizItem {

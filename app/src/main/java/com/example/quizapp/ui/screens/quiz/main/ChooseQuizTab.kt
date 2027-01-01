@@ -1,4 +1,4 @@
-package com.example.quizapp.ui.screens.quiz
+package com.example.quizapp.ui.screens.quiz.main
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -27,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -34,6 +36,7 @@ import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,8 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.example.quizapp.data.model.Attempt
-import com.example.quizapp.data.model.Question
 import com.example.quizapp.navigation.QuizSource
 
 enum class QuizTypeFilter(val text: String) {
@@ -66,13 +67,17 @@ enum class QuizTypeFilter(val text: String) {
 fun ChooseQuizTopicTab(
     modifier: Modifier = Modifier,
     quizzes: List<QuizItem>,
-    questions: List<Question>,
-    attempts: List<Attempt>,
-    onTopicPlay: (QuizSource) -> Unit,
+    onQuizPlay: (QuizSource) -> Unit,
     onAddTopic: () -> Unit,
-    onAddQuestion: (Int) -> Unit
+    onAddQuestion: (Int) -> Unit,
+    onAddCustomQuizClick: () -> Unit,
+    onSelectQuizTypeFilter: (QuizTypeFilter) -> Unit,
+    selectedQuizTypeFilter: QuizTypeFilter,
+    quizzesCount: Int,
+    onEditCustomQuizClick: (Int) -> Unit,
+    onDeleteCustomQuizClick: (Int) -> Unit
 ) {
-    if (quizzes.isEmpty()) {
+    if (quizzesCount == 0) {
         Box(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -104,8 +109,13 @@ fun ChooseQuizTopicTab(
         QuizList(
             modifier = modifier,
             quizzes = quizzes,
-            onPlayTopicClick = { quizSource -> onTopicPlay(quizSource)},
-            onAddQuestionClick = onAddQuestion
+            onPlayQuizClick = { quizSource -> onQuizPlay(quizSource) },
+            onAddQuestionClick = onAddQuestion,
+            onAddCustomQuizClick = onAddCustomQuizClick,
+            onFilterChipClick = { quizType -> onSelectQuizTypeFilter(quizType) },
+            selectedQuizTypeFilter = selectedQuizTypeFilter,
+            onEditCustomQuizClick = { customQuizId -> onEditCustomQuizClick(customQuizId) },
+            onDeleteCustomQuizClick = { customQuizId -> onDeleteCustomQuizClick(customQuizId) }
         )
     }
 }
@@ -113,7 +123,8 @@ fun ChooseQuizTopicTab(
 @Composable
 fun QuizHeader(
     onFilterChipClick: (QuizTypeFilter) -> Unit,
-    onAddCustomQuizClick: () -> Unit
+    onAddCustomQuizClick: () -> Unit,
+    selectedFilter: QuizTypeFilter
 ) {
     var isExpanded by rememberSaveable() { mutableStateOf(false) }
     val arrowRotation by animateFloatAsState(
@@ -121,7 +132,10 @@ fun QuizHeader(
     )
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .background(color = MaterialTheme.colorScheme.surface)
+            .padding(vertical = 6.dp)
+            .fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
@@ -149,7 +163,7 @@ fun QuizHeader(
                     ) {
                         QuizTypeFilter.entries.forEach { filter ->
                             FilterChip(
-                                selected = false,
+                                selected = selectedFilter == filter,
                                 onClick = { onFilterChipClick(filter) },
                                 label = {
                                     Text(
@@ -166,7 +180,7 @@ fun QuizHeader(
                     ) {
                         items(QuizTypeFilter.entries, key = { it.name }) { filter ->
                             FilterChip(
-                                selected = false,
+                                selected = selectedFilter == filter,
                                 onClick = { onFilterChipClick(filter) },
                                 label = {
                                     Text(
@@ -194,54 +208,68 @@ fun QuizHeader(
 fun QuizList(
     modifier: Modifier = Modifier,
     quizzes: List<QuizItem>,
-    onPlayTopicClick: (QuizSource) -> Unit,
-    onAddQuestionClick: (Int) -> Unit
+    onPlayQuizClick: (QuizSource) -> Unit,
+    onAddQuestionClick: (Int) -> Unit,
+    onAddCustomQuizClick: () -> Unit,
+    onFilterChipClick: (QuizTypeFilter) -> Unit,
+    selectedQuizTypeFilter: QuizTypeFilter,
+    onEditCustomQuizClick: (Int) -> Unit,
+    onDeleteCustomQuizClick: (Int) -> Unit
 ) {
-    var quizFilter by rememberSaveable() { mutableStateOf(QuizTypeFilter.ALL) }
-    val filteredQuizzes = remember(quizFilter) {
-        when (quizFilter) {
-            QuizTypeFilter.ALL -> quizzes
-            QuizTypeFilter.TOPIC -> quizzes.filter {
-                when (it) {
-                    is QuizItem.CustomQuizItem -> false
-                    is QuizItem.TopicQuiz -> true
-                }
-            }
-            QuizTypeFilter.CUSTOM_QUIZ -> quizzes.filter {
-                when (it) {
-                    is QuizItem.CustomQuizItem -> true
-                    is QuizItem.TopicQuiz -> false
-                }
-            }
-        }
-    }
-
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(16.dp)
     ) {
         stickyHeader {
             QuizHeader(
-                onFilterChipClick = { filter -> quizFilter = filter },
-                onAddCustomQuizClick = {  }
+                onFilterChipClick = { filter -> onFilterChipClick(filter) },
+                onAddCustomQuizClick = onAddCustomQuizClick,
+                selectedFilter = selectedQuizTypeFilter
             )
         }
 
-        items(quizzes) { quizItem ->
-            QuizCard(
-                quiz = quizItem,
-                onPlayClick = {
-                    val source = when (quizItem) {
-                        is QuizItem.CustomQuizItem -> QuizSource.CustomQuiz(quizItem.customQuizId)
-                        is QuizItem.TopicQuiz -> QuizSource.Topic(quizItem.topicId)
+        if (quizzes.isNotEmpty()) {
+            items(quizzes) { quizItem ->
+                QuizCard(
+                    quiz = quizItem,
+                    onPlayClick = {
+                        val source = when (quizItem) {
+                            is QuizItem.CustomQuizItem -> QuizSource.CustomQuiz(quizItem.customQuizId)
+                            is QuizItem.TopicQuiz -> QuizSource.Topic(quizItem.topicId)
+                        }
+                        onPlayQuizClick(source)
+                    },
+                    onAddQuestionClick = { },
+                    onEditClick = {
+                        when (quizItem) {
+                            is QuizItem.CustomQuizItem -> onEditCustomQuizClick(quizItem.customQuizId)
+                            is QuizItem.TopicQuiz -> Unit
+                        }
+                    },
+                    onDeleteClick = {
+                        when (quizItem) {
+                            is QuizItem.CustomQuizItem -> onDeleteCustomQuizClick(quizItem.customQuizId)
+                            is QuizItem.TopicQuiz -> Unit
+                        }
                     }
-                    onPlayTopicClick(source)
-                },
-                onAddQuestionClick = {
-
+                )
+            }
+        } else {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillParentMaxHeight(0.7f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        modifier = Modifier.padding(20.dp),
+                        text = "No quizzes match the selected filters.",
+                        textAlign = TextAlign.Center
+                    )
                 }
-            )
+            }
         }
     }
 }
@@ -270,7 +298,9 @@ fun QuizCard(
     modifier: Modifier = Modifier,
     quiz: QuizItem,
     onPlayClick: () -> Unit,
-    onAddQuestionClick: () -> Unit
+    onAddQuestionClick: () -> Unit,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit
 ) {
     val numberOfQuestions = quiz.questionCount
     val hasQuestions = numberOfQuestions > 0
@@ -283,34 +313,64 @@ fun QuizCard(
         ),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier
-                    .weight(1f, fill = false)
-                    .align(Alignment.CenterVertically)) {
-                    Text(
-                        text = quiz.title,
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                }
+                Text(
+                    modifier = Modifier.weight(1f, false),
+                    text = quiz.title,
+                    style = MaterialTheme.typography.titleLarge
+                )
 
-                ElevatedButton(
-                    modifier = Modifier.align(Alignment.Top),
-                    elevation = ButtonDefaults.elevatedButtonElevation(
-                        defaultElevation = 8.dp,
-                        pressedElevation = 0.dp,
-                    ),
-                    enabled = hasQuestions,
-                    onClick = onPlayClick
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Play quiz"
-                    )
-                    Text(text = "PLAY")
+                when (quiz) {
+                    is QuizItem.CustomQuizItem -> {
+                        Row(
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            IconButton(
+                                onClick = onEditClick,
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Edit,
+                                    contentDescription = "Edit",
+                                )
+                            }
+                            IconButton(
+                                onClick = onDeleteClick,
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "DeleteTopicIcon",
+                                )
+                            }
+                        }
+                    }
+                    is QuizItem.TopicQuiz -> {
+                        ElevatedButton(
+                            modifier = Modifier.align(Alignment.Top),
+                            elevation = ButtonDefaults.elevatedButtonElevation(
+                                defaultElevation = 8.dp,
+                                pressedElevation = 0.dp,
+                            ),
+                            enabled = hasQuestions,
+                            onClick = onPlayClick
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = "Play quiz"
+                            )
+                            Text(text = "PLAY")
+                        }
+                    }
                 }
             }
 
@@ -327,7 +387,7 @@ fun QuizCard(
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 QuizTag(
                     text = if (numberOfQuestions == 1) "$numberOfQuestions Question" else "$numberOfQuestions Questions"
@@ -377,6 +437,27 @@ fun QuizCard(
                         contentDescription = "Add questions to play this topic"
                     )
                 }
+            }
+
+            when (quiz) {
+                is QuizItem.CustomQuizItem -> {
+                    ElevatedButton(
+                        modifier = Modifier.align(Alignment.End),
+                        elevation = ButtonDefaults.elevatedButtonElevation(
+                            defaultElevation = 8.dp,
+                            pressedElevation = 0.dp,
+                        ),
+                        enabled = hasQuestions,
+                        onClick = onPlayClick
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = "Play quiz"
+                        )
+                        Text(text = "PLAY")
+                    }
+                }
+                is QuizItem.TopicQuiz -> Unit
             }
         }
     }

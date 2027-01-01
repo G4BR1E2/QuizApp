@@ -30,3 +30,4 @@ enum class Destination(val title: String, val route: NavKey, val icon: ImageVect
 @Serializable object NewTopicRoute : NavKey
 @Serializable data class EditTopicRoute(val topicId: Int) : NavKey
 @Serializable data class AttemptDetailsRoute(val attemptId: Int) : NavKey
+@Serializable object NewCustomQuizRoute : NavKey
